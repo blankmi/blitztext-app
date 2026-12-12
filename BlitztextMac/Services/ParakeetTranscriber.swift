@@ -118,7 +118,9 @@ actor ParakeetTranscriber {
         let task = Task<Void, Error> {
             // Into the staging folder first, then into place in one step: a download cut short
             // straight in place left folders without weights, which FluidAudio counts as there,
-            // so every further download ended at once and Ultra never became usable.
+            // so every further download ended at once and Ultra never became usable. FluidAudio
+            // 0.18 checks the bundles itself and resumes such a download; the staging folder
+            // stays so a half download never replaces a working one.
             guard files.installed != .ultra else { return }
             let staged = files.stagedUltraDirectory
             try FileManager.default.createDirectory(at: staged.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -128,7 +130,8 @@ actor ParakeetTranscriber {
             }
             try? files.installStagedUltra()
             // Still incomplete: said so, also while v3 is there and keeps working. The next
-            // download starts over (`stagedUltraIsCutShort`).
+            // download resumes, or starts over when FluidAudio counts the folder as complete
+            // (`stagedUltraIsCutShort`).
             guard files.installed == .ultra else {
                 throw LocalTranscriptionError.downloadedModelInvalid(ParakeetTranscriber.modelName)
             }

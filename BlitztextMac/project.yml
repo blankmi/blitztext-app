@@ -36,7 +36,7 @@ packages:
     exactVersion: 0.18.0
   FluidAudio:
     url: https://github.com/FluidInference/FluidAudio.git
-    exactVersion: 0.17.4
+    exactVersion: 0.18.7
   # Local language models (MLX, Apple Silicon only). mlx-swift and swift-transformers
   # are pinned to the versions mlx-swift-lm and WhisperKit already resolve, so they add
   # no second copy; they are listed to import MLX (memory limits) and Tokenizers.
