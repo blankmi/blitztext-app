@@ -8,10 +8,10 @@ All speech recognition in Blitztext runs on your Mac. The app does not bundle a 
 
 ## Cohere Transcribe 2 Nano
 
-[Cohere Transcribe 2.0 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere Labs via FluidAudio's Cohere pipeline (beta in FluidAudio), Apple silicon only, about 505 MB ([Core ML build by FluidInference](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml), `q8/`: INT8 encoder, FP16 decoder). 14 languages: English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Greek, Arabic, Japanese, Chinese, Vietnamese and Korean. With "Automatisch erkennen", or when the chosen language is not one of the 14, the model detects the language itself; the settings then say so. Weights under the Apache License 2.0.
+[Cohere Transcribe 2.0 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere Labs via FluidAudio's Cohere pipeline (beta in FluidAudio), Apple silicon only, about 585 MB ([Core ML build by FluidInference](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml), `q8/`: INT8 encoder, FP16 decoder, plus the word timestamp files FluidAudio downloads with them, pinned to one revision of the repository). 14 languages: English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Greek, Arabic, Japanese, Chinese, Vietnamese and Korean. With "Automatisch erkennen", or when the chosen language is not one of the 14, the model detects the language itself; the settings then say so. Weights under the Apache License 2.0.
 
-- Used for dictations and audio files. Meetings and live notes stay on Parakeet: they need word timestamps, which the Cohere pipeline does not provide yet.
-- The app downloads into `~/Library/Application Support/Blitztext/models/cohere/download/` first and moves the folder into place (`cohere/cohere-transcribe-2.0-nano/q8/`) once the encoder, the decoder and `vocab.json` are complete. An interrupted download continues on the next try.
+- Used for dictations and audio files. Meetings and live notes stay on Parakeet, whose word timestamps the speaker assignment is built and tested on; the app loads Cohere for text only.
+- The app downloads into `~/Library/Application Support/Blitztext/models/cohere/download/` first and moves the folder into place (`cohere/cohere-transcribe-2.0-nano/q8/`) once every file is complete and comes from the pinned revision. A pin change in a later version downloads the model again. An interrupted download continues on the next try.
 - Speed and accuracy bars are not shown yet; they follow once our German FLEURS comparison with Parakeet Ultra is done.
 
 ## Whisper Models

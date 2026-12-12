@@ -25,16 +25,22 @@ steht ein Benchmark vor jeder App-Aenderung (Schritt 1).
   Core-ML-Builds von FluidInference fuer Transcribe 2 und 2 Nano
   (`CohereAsrConfig.Model.transcribe2Nano` / `.transcribe2`). Die Mindestversion
   bleibt bei macOS 14, also gleich wie bei uns.
+- Wir nehmen v0.18.7 (2026-12-12), nicht v0.18.6: Die Exporte, die v0.18.6
+  laedt, dekodieren auf manchen Neural Engines Muell (FluidAudio #1242,
+  fp16-`pow`); erst v0.18.7 laedt die `x * x`-Exporte (Encoder v3, Decoder v4).
+- Das Hugging-Face-Repo `FluidInference/cohere-transcribe-2.0-nano-coreml`
+  wird auf den Stand `98f452ae43451bd13c66d9a9ef697f439c5e8a61` gepinnt
+  (`ModelRegistry.revisionOverrides`), sonst laedt FluidAudio von `main`.
 - Herstellerangaben von FluidAudio (`Documentation/ASR/Cohere.md`, M5 Pro):
 
 | | 2.0 Nano (q8) | 2.0 (f16) | Parakeet Ultra (zum Vergleich) |
 |---|---|---|---|
-| Download | ~345 MB Encoder + 160 MB Decoder | 3,7 GB Encoder + 289 MB Decoder | ~630 MB |
+| Download | ~585 MB (Standard-Download von v0.18.7 am gepinnten Stand, mit Zeitstempel-Dateien) | 3,7 GB Encoder + 289 MB Decoder | ~630 MB |
 | Arbeitsspeicher (max. RSS) | ~80 MB | ~4,2 GB | – |
 | Geschwindigkeit | 49–85x Echtzeit | 10–22x Echtzeit | ~140x (M4 Pro) |
 | Sprachen | 14, darunter Deutsch | 14 | 25 |
 | Sprache erkennen | ja (`language: nil`) | ja | ja |
-| Wort-Zeitstempel | in v0.18.6 noch nicht exportiert | noch nicht exportiert | ja |
+| Wort-Zeitstempel | ab v0.18.7, von der App nicht genutzt | ab v0.18.7 | ja |
 
 ## Entscheidungen
 
@@ -45,8 +51,9 @@ steht ein Benchmark vor jeder App-Aenderung (Schritt 1).
 2. **Nur Apple Silicon.** Wie Whisper (`whisperIsSupported`). Core ML auf Intel
    ist bei FluidAudio fuer Cohere nicht getestet.
 3. **Diktat und Dateien, keine Meetings.** Meetings und Live-Notizen bleiben bei
-   Parakeet (`transcribeWords`). Sie brauchen Wort-Zeitstempel, und die liefert
-   Cohere in v0.18.6 noch nicht. Importierte Dateien und behaltene Aufnahmen
+   Parakeet (`transcribeWords`). Sprecherzuordnung und Live-Notizen sind auf
+   Parakeets Wort-Zeitstempel gebaut und geprueft; Coheres Zeitstempel (neu in
+   v0.18.7) nutzen wir nicht. Importierte Dateien und behaltene Aufnahmen
    (`AudioFileController.swift:80`) laufen ueber denselben Einstieg mit dem
    gewaehlten Modell und bekommen Cohere damit auch. Das ist gewollt: dasselbe
    Modell fuer alles, was der Picker steuert. Das Verhalten bei
@@ -61,7 +68,7 @@ steht ein Benchmark vor jeder App-Aenderung (Schritt 1).
 
 ## Umsetzung
 
-### Schritt 0: FluidAudio 0.17.4 auf 0.18.6 (eigener PR)
+### Schritt 0: FluidAudio 0.17.4 auf 0.18.7 (eigener PR)
 
 - Nur die Version anheben, keine Cohere-Teile.
 - Das API, das die App aufruft, bleibt laut Tag erhalten; neue Parameter haben
@@ -80,14 +87,14 @@ steht ein Benchmark vor jeder App-Aenderung (Schritt 1).
     verschobene Zeitstempel verdecken. Die Offline-Diarisierung hat ebenfalls
     eine geaenderte Speicherverwaltung.
   - Intel: Laden und ein Diktat auf der CPU, solange Intel ausgeliefert wird.
-- Den German-FLEURS-Lauf fuer Parakeet Ultra auf v0.18.6 wiederholen. Er wird
+- Den German-FLEURS-Lauf fuer Parakeet Ultra auf v0.18.7 wiederholen. Er wird
   die Vergleichsbasis fuer Schritt 1.
 
 ### Schritt 1: Benchmark (Go/No-go)
 
 - **Gepaarter Vergleich** statt eines festen Schwellenwerts: Nano q8 und Parakeet
   Ultra laufen auf denselben 350 FLEURS-Clip-IDs (Deutsch), beide auf FluidAudio
-  v0.18.6, mit demselben Scorer und derselben Normalisierung. Berichtet wird die
+  v0.18.7, mit demselben Scorer und derselben Normalisierung. Berichtet wird die
   ungerundete WER-Differenz Nano minus Ultra. Die 4,9 % sind der historische
   Richtwert, nicht die Grenze.
 - Hauptvergleich im Sprachmodus, den wir ausliefern wollen. Der andere Modus
@@ -107,7 +114,7 @@ steht ein Benchmark vor jeder App-Aenderung (Schritt 1).
   macOS 14, mit denselben q8-Dateien und Compute Units wie in der App.
 - **Entscheidung:** Klar besser oder gleich: Go. Knapp schlechter: wir waegen
   ab, mit dem Verhalten bei Kurzdiktaten und den gemessenen Vor- und Nachteilen.
-  Die rund 125 MB kleinerer Download allein rechtfertigen die geringere
+  Die rund 45 MB kleinerer Download allein rechtfertigen die geringere
   Sprachabdeckung nicht. Deutlich schlechter: No-go, das Konzept wird
   archiviert. Ein Lauf mit Whisper Turbo kommt nur dazu, wenn dieser Vergleich
   die Entscheidung tatsaechlich traegt. Die 5,8 % gelten fuer das upstream
@@ -123,10 +130,12 @@ Neues Actor `BlitztextMac/Services/CohereTranscriber.swift`, gebaut wie
   `q8/`, zuerst nach `localModels/cohere/` in einen Staging-Ordner, dann mit einem
   atomaren Verschieben an seinen Platz. Diesen Schutz hat Parakeet nach einem
   echten Fehler bekommen; der neue Actor uebernimmt ihn direkt. Vor dem
-  Verschieben werden beide kompilierten Bundles (Encoder, Decoder) und das
-  Vokabular geprueft. Es laeuft nur ein Download gleichzeitig.
-- `prepare()`: `CoherePipeline.loadModels(..., model: .transcribe2Nano)`,
-  danach im Actor zwischengespeichert.
+  Verschieben werden alle Dateien von
+  `ModelNames.CohereTranscribe.requiredModelsWithWordTimestamps` (Encoder v3,
+  Decoder v4, Vokabular, Zeitstempel-Dateien) und die Revisionsmarke geprueft.
+  Es laeuft nur ein Download gleichzeitig.
+- `prepare()`: `CoherePipeline.loadModels(..., model: .transcribe2Nano,
+  wordTimestamps: false)`, danach im Actor zwischengespeichert.
 - `transcribe(audioURL:language:requireSpeech:)`: WAV laden. Nur bei
   `requireSpeech` wird zuerst `isEffectivelySilent` geprueft (ein Treffer ergibt
   `LocalTranscriptionError.noSpeech`), dann folgt `transcribeLong`.
