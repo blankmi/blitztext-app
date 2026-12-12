@@ -146,6 +146,9 @@ targets:
       - path: Services/RecordingFile.swift
       - path: Services/TranscriptionQualityService.swift
       - path: ../BlitztextShared/Transcription/CompiledModelCheck.swift
+      # Cohere Transcribe 2 Nano: Name, Sprachen, Dateien, Bewertung (ohne FluidAudio).
+      - path: Services/CohereModel.swift
+      - path: Services/LocalModelRating.swift
       # Own modes: model, mode type, rules, shortcut ids, history entries.
       - path: ../BlitztextShared/Modes/CustomMode.swift
       - path: Features/Workflows/WorkflowType.swift

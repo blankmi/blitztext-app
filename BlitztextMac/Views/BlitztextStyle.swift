@@ -571,21 +571,34 @@ struct ModelRatingPanel: View {
     let rating: LocalModelRating
     var modelName: String = ""
 
+    /// CC BY 4.0 requires attribution. Fork: Cohere (Apache 2.0) bekommt dieselbe Zeile mit
+    /// Link zur Modellseite.
+    private var attribution: String? {
+        switch modelName {
+        case ParakeetTranscriber.modelName: return ParakeetTranscriber.attribution
+        case CohereTranscriber.modelName: return CohereTranscriber.attribution
+        default: return nil
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            ModelRatingView(label: "Tempo", value: rating.speed)
-            ModelRatingView(label: "Genauigkeit", value: rating.accuracy)
+            if let speed = rating.speed, let accuracy = rating.accuracy {
+                ModelRatingView(label: "Tempo", value: speed)
+                ModelRatingView(label: "Genauigkeit", value: accuracy)
+            }
             Text(rating.languages)
                 .font(.ui(10.5))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("\(rating.sizeLabel). Richtwerte aus veröffentlichten Benchmarks, nicht auf diesem Mac gemessen.")
+            Text(rating.hasBars
+                 ? "\(rating.sizeLabel). Richtwerte aus veröffentlichten Benchmarks, nicht auf diesem Mac gemessen."
+                 : "\(rating.sizeLabel). Tempo und Genauigkeit sind noch nicht verglichen.")
                 .font(.ui(10.5))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if modelName == ParakeetTranscriber.modelName {
-                // CC BY 4.0 requires attribution.
-                Text((try? AttributedString(markdown: ParakeetTranscriber.attribution)) ?? AttributedString(ParakeetTranscriber.attribution))
+            if let attribution {
+                Text((try? AttributedString(markdown: attribution)) ?? AttributedString(attribution))
                     .font(.ui(10.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

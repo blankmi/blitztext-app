@@ -1,0 +1,153 @@
+import Foundation
+import OSLog
+import FluidAudio
+
+private let cohereLogger = Logger(subsystem: "app.blitztext.mac", category: "Recording")
+
+/// Fork: Lokale Transkription mit Cohere Transcribe 2.0 Nano ueber FluidAudios
+/// `CoherePipeline` (dort noch Beta): INT8-Encoder und FP16-Decoder aus dem Core-ML-Build von
+/// FluidInference, auf der Neural Engine. Nur Apple Silicon (`CohereModel.isSupported`).
+/// Name, Sprachen und Dateien stehen in `CohereModel`, das die Tests ohne FluidAudio
+/// kompilieren.
+actor CohereTranscriber {
+    static let shared = CohereTranscriber()
+
+    static let modelName = CohereModel.modelName
+    static let displayName = CohereModel.displayName
+    static let modelPageURL = CohereModel.modelPageURL
+    static let attribution = CohereModel.attribution
+
+    private static let repo = Repo.cohereTranscribe2NanoCoreml
+
+    static var files: CohereModelFiles {
+        CohereModelFiles(
+            parent: AppSupportPaths.localModelsDirectoryURL.appendingPathComponent("cohere", isDirectory: true),
+            folderName: repo.folderName,
+            requiredFiles: ModelNames.CohereTranscribe.requiredModels
+        )
+    }
+
+    static var modelsDirectoryURL: URL {
+        files.directory
+    }
+
+    /// Installiert und auf diesem Mac nutzbar. Auf Intel zaehlt auch ein vorhandener Ordner
+    /// nicht, damit weder eine gespeicherte Auswahl noch der Fallback das Modell dort waehlt.
+    static var isInstalled: Bool {
+        CohereModel.isSupported && files.isInstalled
+    }
+
+    private var models: CoherePipeline.LoadedModels?
+    /// Das laufende Laden: Ein zweites Diktat waehrend eines langsamen Ladens wartet darauf,
+    /// statt die Modelle ein zweites Mal zu laden (wie bei Parakeet).
+    private var loadTask: Task<CoherePipeline.LoadedModels, Error>?
+    private var downloadTask: Task<Void, Error>?
+    private let pipeline = CoherePipeline()
+
+    var isReady: Bool {
+        models != nil
+    }
+
+    func prepare() async throws {
+        _ = try await loadedModels()
+    }
+
+    /// Ein Download zur Zeit. Zuerst in den Staging-Ordner, nach der Pruefung von Encoder,
+    /// Decoder und Vokabular in einem Schritt an seinen Platz: Ein direkt am Ziel
+    /// abgebrochener Download hat Parakeet einmal unbrauchbar gemacht, deshalb bekommt dieses
+    /// Modell den Schutz von Anfang an.
+    func download(progressHandler: @escaping @Sendable (Double) -> Void) async throws {
+        if let downloadTask {
+            return try await downloadTask.value
+        }
+        let files = Self.files
+        let task = Task<Void, Error> {
+            guard !files.isInstalled else { return }
+            try FileManager.default.createDirectory(at: files.stagingRoot, withIntermediateDirectories: true)
+            // FluidAudio setzt `.partial`-Dateien fort und laedt Dateien mit falscher Groesse
+            // neu, ein abgebrochener Staging-Ordner geht also einfach weiter. Ein Repo-Download
+            // meldet 0 bis 0,5 (FluidAudio 0.18.6, ProgressReporter); den Rest haelt FluidAudio
+            // fuers Kompilieren frei, das hier erst in `prepare` passiert.
+            try await ModelHub.download(Self.repo, to: files.stagingRoot) { progress in
+                let fraction = progress.fractionCompleted * 2
+                progressHandler(fraction.isFinite ? min(max(fraction, 0), 1) : 0)
+            }
+            try? files.installStaged()
+            guard files.isInstalled else {
+                throw LocalTranscriptionError.downloadedModelInvalid(CohereModel.modelName)
+            }
+        }
+        downloadTask = task
+        defer { downloadTask = nil }
+        try await task.value
+        models = nil
+        progressHandler(1)
+    }
+
+    /// Der Text eines Diktats oder einer Audiodatei. Nil, wenn das Modell ihn auf einer
+    /// Aufnahme ohne Sprache sehr wahrscheinlich erfunden hat (`HallucinationFilter.whisperText`,
+    /// derselbe Schritt wie bei Whisper; `WhisperDictation.run` braucht ein WhisperKit-Objekt).
+    ///
+    /// - Parameter requireSpeech: Nur bei Live-Diktaten an: Eine Aufnahme, die durchgehend
+    ///   unter -60 dBFS bleibt (`CoherePipeline.isEffectivelySilent`), erreicht das Modell
+    ///   dann nicht. Audiodateien und behaltene Aufnahmen kommen immer an, auch sehr leise.
+    func transcribe(audioURL: URL, language: String, requireSpeech: Bool) async throws -> String? {
+        assert(
+            Set(CohereAsrConfig.Language.allCases.map(\.rawValue)) == CohereModel.languageCodes,
+            "CohereModel.languageCodes no longer matches FluidAudio"
+        )
+        let samples = try AudioConverter().resampleAudioFile(audioURL)
+        if requireSpeech, CoherePipeline.isEffectivelySilent(samples[...]) {
+            cohereLogger.info("Cohere: silent dictation, no model run")
+            throw LocalTranscriptionError.noSpeech
+        }
+        // Kuerzer als ein Mel-Frame: FluidAudio wuerde werfen statt keinen Text zu liefern.
+        guard samples.count >= CohereAsrConfig.MelSpec.hopLength else {
+            throw LocalTranscriptionError.noText
+        }
+
+        let models = try await loadedModels()
+        if CohereModel.detectsInsteadOf(language) {
+            cohereLogger.info("Cohere: language \(language, privacy: .public) not supported, detecting instead")
+        }
+        let cohereLanguage = CohereModel.languageCode(for: language).flatMap(CohereAsrConfig.Language.init(rawValue:))
+        // Verbatim: Fuellwoerter entfernt unsere eigene Nachbearbeitung, fuer alle Modelle gleich.
+        let result = try await pipeline.transcribeLong(
+            audio: samples,
+            models: models,
+            language: cohereLanguage,
+            transcriptMode: .verbatim
+        )
+        if result.cappedWindows > 0 {
+            cohereLogger.warning("Cohere: \(result.cappedWindows) window(s) hit the token limit, their end is missing")
+        }
+        let text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return HallucinationFilter.whisperText(text, longestVoicedRun: HallucinationFilter.longestVoicedRun(samples))
+    }
+
+    private func loadedModels() async throws -> CoherePipeline.LoadedModels {
+        if let models {
+            return models
+        }
+        if let loadTask {
+            return try await loadTask.value
+        }
+        guard Self.isInstalled else {
+            throw LocalTranscriptionError.modelMissing(Self.modelsDirectoryURL)
+        }
+        let directory = Self.modelsDirectoryURL
+        let task = Task<CoherePipeline.LoadedModels, Error> {
+            try await CoherePipeline.loadModels(
+                encoderDir: directory,
+                decoderDir: directory,
+                vocabDir: directory,
+                model: .transcribe2Nano
+            )
+        }
+        loadTask = task
+        defer { loadTask = nil }
+        let loaded = try await task.value
+        models = loaded
+        return loaded
+    }
+}
