@@ -5,11 +5,15 @@ Blitztext: Lizenzen und Hinweise / Licenses and notices
 
 ## FluidAudio
 
-Local Parakeet transcription uses FluidAudio (https://github.com/FluidInference/FluidAudio), licensed under the Apache License 2.0.
+Local Parakeet and Cohere transcription uses FluidAudio (https://github.com/FluidInference/FluidAudio), licensed under the Apache License 2.0.
 
 ## Parakeet Ultra
 
 The local model "Parakeet Ultra" is moondream/parakeet-ultra (https://huggingface.co/moondream/parakeet-ultra), a post-training of NVIDIA Parakeet TDT 0.6B v3 by Moondream, converted to Core ML by FluidInference (https://huggingface.co/FluidInference/parakeet-ultra-coreml). Both are licensed under Creative Commons Attribution 4.0 International (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). The weights are downloaded on demand and not modified by Blitztext.
+
+## Cohere Transcribe 2.0 Nano
+
+The local model "Cohere Transcribe 2 Nano" (Apple silicon only) is CohereLabs/cohere-transcribe-2.0-nano by Cohere Labs (https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano), converted to Core ML by FluidInference (https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml). Both are licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). The weights are downloaded on demand and not modified by Blitztext.
 
 ## NVIDIA Parakeet TDT 0.6B v3
 

@@ -6,6 +6,14 @@ All speech recognition in Blitztext runs on your Mac. The app does not bundle a 
 
 **Parakeet Ultra** via [FluidAudio](https://github.com/FluidInference/FluidAudio), on Apple silicon: very fast, 25 European languages, detects the language. Moondream's post-training of NVIDIA Parakeet TDT 0.6B v3 with fewer errors (German FLEURS: 4.9 instead of 5.8 % WER in our run of FluidAudio's benchmark). Weights under CC BY 4.0 ([model page](https://huggingface.co/moondream/parakeet-ultra)). Macs with Parakeet v3 from an earlier version switch to Ultra in the background.
 
+## Cohere Transcribe 2 Nano
+
+[Cohere Transcribe 2.0 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere Labs via FluidAudio's Cohere pipeline (beta in FluidAudio), Apple silicon only, about 505 MB ([Core ML build by FluidInference](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml), `q8/`: INT8 encoder, FP16 decoder). 14 languages: English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Greek, Arabic, Japanese, Chinese, Vietnamese and Korean. With "Automatisch erkennen", or when the chosen language is not one of the 14, the model detects the language itself; the settings then say so. Weights under the Apache License 2.0.
+
+- Used for dictations and audio files. Meetings and live notes stay on Parakeet: they need word timestamps, which the Cohere pipeline does not provide yet.
+- The app downloads into `~/Library/Application Support/Blitztext/models/cohere/download/` first and moves the folder into place (`cohere/cohere-transcribe-2.0-nano/q8/`) once the encoder, the decoder and `vocab.json` are complete. An interrupted download continues on the next try.
+- Speed and accuracy bars are not shown yet; they follow once our German FLEURS comparison with Parakeet Ultra is done.
+
 ## Whisper Models
 
 WhisperKit Core ML models (about 100 languages, language detection), installed from the app or manually into `~/Library/Application Support/Blitztext/models/whisperkit/`:
