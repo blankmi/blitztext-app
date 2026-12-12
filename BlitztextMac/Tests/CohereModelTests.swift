@@ -58,18 +58,30 @@ final class CohereModelTests: XCTestCase {
         XCTAssertNil(CohereModel.rating.accuracy)
         XCTAssertFalse(CohereModel.rating.hasBars)
         XCTAssertEqual(CohereModel.rating.languages, "Erkennt die Sprache selbst: Deutsch, Englisch und 12 weitere Sprachen.")
-        XCTAssertEqual(CohereModel.rating.sizeLabel, "~505 MB")
+        XCTAssertEqual(CohereModel.rating.sizeLabel, "~585 MB")
     }
 
     // MARK: Installation
 
-    private var files: CohereModelFiles {
+    /// Der Standard-Download von FluidAudio 0.18.7 (`requiredModelsWithWordTimestamps`).
+    private static let required: Set<String> = [
+        "cohere_encoder_v3.mlmodelc",
+        "cohere_decoder_cache_external_v4.mlmodelc",
+        "vocab.json",
+        "cohere_alignment_head.mlmodelc",
+        "alignment_tokenizer.json",
+    ]
+
+    private func files(revision: String = CohereModel.revision) -> CohereModelFiles {
         CohereModelFiles(
             parent: parent,
             folderName: "cohere-transcribe-2.0-nano/q8",
-            requiredFiles: ["cohere_encoder.mlmodelc", "cohere_decoder_cache_external_v3.mlmodelc", "vocab.json"]
+            requiredFiles: Self.required,
+            revision: revision
         )
     }
+
+    private var files: CohereModelFiles { files() }
 
     private func bundle(_ name: String, in folder: URL, parts: [String] = ["coremldata.bin", "model.mil", "weights/weight.bin"]) throws {
         for part in parts {
@@ -79,10 +91,18 @@ final class CohereModelTests: XCTestCase {
         }
     }
 
-    private func completeModel(in folder: URL) throws {
-        try bundle("cohere_encoder.mlmodelc", in: folder)
-        try bundle("cohere_decoder_cache_external_v3.mlmodelc", in: folder)
+    private func marker(_ revision: String, in folder: URL) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data((revision + "\n").utf8).write(to: folder.appendingPathComponent(CohereModelFiles.revisionMarkerName))
+    }
+
+    private func completeModel(in folder: URL, revision: String = CohereModel.revision) throws {
+        try bundle("cohere_encoder_v3.mlmodelc", in: folder)
+        try bundle("cohere_decoder_cache_external_v4.mlmodelc", in: folder)
+        try bundle("cohere_alignment_head.mlmodelc", in: folder)
         try Data("{}".utf8).write(to: folder.appendingPathComponent("vocab.json"))
+        try Data("{}".utf8).write(to: folder.appendingPathComponent("alignment_tokenizer.json"))
+        try marker(revision, in: folder)
     }
 
     func testCompleteFolderIsInstalled() throws {
@@ -100,37 +120,96 @@ final class CohereModelTests: XCTestCase {
         XCTAssertFalse(files.isInstalled)
     }
 
+    func testMissingAlignmentFilesAreNotInstalled() throws {
+        try completeModel(in: files.directory)
+        try FileManager.default.removeItem(at: files.directory.appendingPathComponent("alignment_tokenizer.json"))
+        XCTAssertFalse(files.isInstalled)
+        try Data("{}".utf8).write(to: files.directory.appendingPathComponent("alignment_tokenizer.json"))
+        try FileManager.default.removeItem(at: files.directory.appendingPathComponent("cohere_alignment_head.mlmodelc"))
+        XCTAssertFalse(files.isInstalled)
+    }
+
+    /// Ein Ordner nur mit den alten Exporten (Encoder v1, Decoder v3, #1242) zaehlt nicht.
+    func testOnlyOldExportsAreNotInstalled() throws {
+        let folder = files.directory
+        try bundle("cohere_encoder.mlmodelc", in: folder)
+        try bundle("cohere_decoder_cache_external_v3.mlmodelc", in: folder)
+        try Data("{}".utf8).write(to: folder.appendingPathComponent("vocab.json"))
+        try marker(CohereModel.revision, in: folder)
+        XCTAssertFalse(files.isInstalled)
+    }
+
     func testMissingDecoderIsNotInstalled() throws {
-        try bundle("cohere_encoder.mlmodelc", in: files.directory)
-        try Data("{}".utf8).write(to: files.directory.appendingPathComponent("vocab.json"))
+        try completeModel(in: files.directory)
+        try FileManager.default.removeItem(at: files.directory.appendingPathComponent("cohere_decoder_cache_external_v4.mlmodelc"))
         XCTAssertFalse(files.isInstalled)
     }
 
     func testDecoderWithoutWeightsIsNotInstalled() throws {
         try completeModel(in: files.directory)
-        try FileManager.default.removeItem(at: files.directory.appendingPathComponent("cohere_decoder_cache_external_v3.mlmodelc/weights"))
+        try FileManager.default.removeItem(at: files.directory.appendingPathComponent("cohere_decoder_cache_external_v4.mlmodelc/weights"))
         XCTAssertFalse(files.isInstalled)
     }
 
     func testHalfDownloadedWeightsAreNotInstalled() throws {
         try completeModel(in: files.directory)
-        try Data("x".utf8).write(to: files.directory.appendingPathComponent("cohere_encoder.mlmodelc/weights/weight.bin.partial"))
+        try Data("x".utf8).write(to: files.directory.appendingPathComponent("cohere_encoder_v3.mlmodelc/weights/weight.bin.partial"))
         XCTAssertFalse(files.isInstalled)
+    }
+
+    /// Ein geaenderter Pin macht eine alte Installation ungueltig, ebenso eine fehlende Marke.
+    func testOtherOrMissingRevisionIsNotInstalled() throws {
+        try completeModel(in: files.directory, revision: "0000000000000000000000000000000000000000")
+        XCTAssertFalse(files.isInstalled)
+        try FileManager.default.removeItem(at: files.directory.appendingPathComponent(CohereModelFiles.revisionMarkerName))
+        XCTAssertFalse(files.isInstalled)
+        try marker(CohereModel.revision, in: files.directory)
+        XCTAssertTrue(files.isInstalled)
+    }
+
+    func testRevisionIsAFullCommitHash() {
+        XCTAssertEqual(CohereModel.revision.count, 40)
+        XCTAssertTrue(CohereModel.revision.allSatisfy(\.isHexDigit))
     }
 
     /// Ein abgebrochener Download bleibt im Staging-Ordner und ersetzt nichts.
     func testIncompleteStagingIsNotMovedIntoPlace() throws {
-        try bundle("cohere_encoder.mlmodelc", in: files.stagedDirectory)
+        try bundle("cohere_encoder_v3.mlmodelc", in: files.stagedDirectory)
         XCTAssertThrowsError(try files.installStaged())
         XCTAssertFalse(files.isInstalled)
         XCTAssertTrue(FileManager.default.fileExists(atPath: files.stagedDirectory.path))
     }
 
     func testCompleteStagingReplacesAHalfInstall() throws {
-        try bundle("cohere_encoder.mlmodelc", in: files.directory)
+        try bundle("cohere_encoder_v3.mlmodelc", in: files.directory)
         try completeModel(in: files.stagedDirectory)
-        try files.installStaged()
+        try files.installAfterDownload()
         XCTAssertTrue(files.isInstalled)
         XCTAssertFalse(FileManager.default.fileExists(atPath: files.stagingRoot.path))
+    }
+
+    /// Download ohne Fehler, aber ein uebriges `.partial` neben vollstaendigen Dateien: Der
+    /// Staging-Ordner geht weg, damit der naechste Versuch sauber beginnt.
+    func testFinishedDownloadWithStrayPartialClearsStaging() throws {
+        try completeModel(in: files.stagedDirectory)
+        try Data("x".utf8).write(to: files.stagedDirectory.appendingPathComponent("vocab.json.partial"))
+        XCTAssertThrowsError(try files.installAfterDownload()) { error in
+            XCTAssertEqual(error as? CohereModelFiles.InstallError, .incompleteDownload)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: files.stagingRoot.path))
+        XCTAssertFalse(files.isInstalled)
+    }
+
+    /// Ein Fehler beim Verschieben kommt beim Aufrufer an und laesst den Download liegen.
+    func testMoveErrorPropagatesAndKeepsStaging() throws {
+        try completeModel(in: files.stagedDirectory)
+        // Eine Datei, wo der Elternordner des Ziels hin muesste.
+        let blocker = files.directory.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: blocker.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: blocker)
+        XCTAssertThrowsError(try files.installAfterDownload()) { error in
+            XCTAssertNil(error as? CohereModelFiles.InstallError)
+        }
+        XCTAssertTrue(files.isComplete(files.stagedDirectory))
     }
 }

@@ -2,8 +2,9 @@ import Foundation
 
 /// Fork: Cohere Transcribe 2.0 Nano (Cohere Labs, Apache 2.0) als drittes lokales
 /// Sprachmodell, fuer Diktate und Audiodateien. Meetings und Live-Notizen bleiben bei
-/// Parakeet: Sie brauchen Wort-Zeitstempel, und die exportiert FluidAudio 0.18.6 fuer Cohere
-/// noch nicht.
+/// Parakeet: Sprecherzuordnung und Live-Notizen sind auf Parakeets Wort-Zeitstempel gebaut
+/// und damit geprueft. FluidAudio 0.18.7 liefert fuer Cohere zwar Wort-Zeitstempel, die App
+/// laedt sie aber nicht (`wordTimestamps: false`).
 ///
 /// Alles hier kommt ohne FluidAudio aus, damit die Tests es kompilieren koennen; das Modell
 /// selbst laeuft in `CohereTranscriber`.
@@ -13,6 +14,13 @@ enum CohereModel {
     static let displayName = "Cohere Transcribe 2 Nano"
     static let modelPageURL = URL(string: "https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano")!
     static let licenseURL = URL(string: "https://www.apache.org/licenses/LICENSE-2.0")!
+
+    /// Fester Stand des Hugging-Face-Repos FluidInference/cohere-transcribe-2.0-nano-coreml
+    /// (Modellkarte zu encoder_v3 / decoder_v4, 2026-12-08). FluidAudio laedt das Repo sonst
+    /// von `main`, das sich unter einer festen SDK-Version aendern kann. Gesetzt ueber
+    /// `CohereTranscriber.pinModelRevision()`; FluidAudio schreibt ihn beim Download als
+    /// `.fluidaudio-revision` in den Ordner, und `CohereModelFiles` prueft ihn.
+    static let revision = "98f452ae43451bd13c66d9a9ef697f439c5e8a61"
 
     /// Zuschreibung fuer die Modellgewichte, als Markdown mit Link zur Modellseite und zur
     /// Lizenz.
@@ -61,11 +69,12 @@ enum CohereModel {
     /// TODO(Schritt 1): Tempo und Genauigkeit erst nach dem gepaarten FLEURS-Vergleich mit
     /// Parakeet Ultra eintragen (docs/superpowers/specs/2026-12-12-cohere-transcribe-design.md),
     /// mit denselben Formeln wie bei `LocalModelRating`. Bis dahin zeigt die App keine Balken.
-    /// Groesse: INT8-Encoder 345 MB und FP16-Decoder 160 MB laut FluidAudio.
+    /// Groesse: die q8-Dateien des Standard-Downloads bei `revision` (Encoder v3, Decoder v4,
+    /// Zeitstempel-Kopf, Vokabular, Alignment-Tokenizer), zusammen 585.262.001 Bytes.
     static let rating = LocalModelRating(
         speed: nil,
         accuracy: nil,
-        sizeLabel: "~505 MB",
+        sizeLabel: "~585 MB",
         languages: "Erkennt die Sprache selbst: Deutsch, Englisch und 12 weitere Sprachen."
     )
 }
@@ -75,13 +84,26 @@ enum CohereModel {
 /// Verschieben an seinen Platz, damit ein abgebrochener Download nie als installiert gilt
 /// (wie bei Parakeet).
 struct CohereModelFiles {
+    enum InstallError: Error, Equatable {
+        /// Der Download lief durch, der Staging-Ordner ist trotzdem unvollstaendig.
+        case incompleteDownload
+    }
+
+    /// Name von FluidAudios Revisionsmarke im Repo-Ordner (`ModelCache.revisionMarkerName`,
+    /// dort privat).
+    static let revisionMarkerName = ".fluidaudio-revision"
+
     /// `localModels/cohere`.
     let parent: URL
     /// FluidAudios Ordner fuer das Repo, etwa "cohere-transcribe-2.0-nano/q8".
     let folderName: String
     /// Kompilierte Bundles und einfache Dateien, die das Modell braucht: Encoder, Decoder,
-    /// "vocab.json".
+    /// "vocab.json" und was FluidAudio sonst zum Standard-Download zaehlt.
     let requiredFiles: Set<String>
+    /// Der Hugging-Face-Stand, aus dem der Ordner stammen muss. Ein Ordner aus einem anderen
+    /// Stand gilt als nicht installiert, damit ein geaenderter Pin neu laedt; `loadModels`
+    /// selbst prueft die Marke nicht.
+    let revision: String
 
     var directory: URL {
         parent.appendingPathComponent(folderName, isDirectory: true)
@@ -101,13 +123,33 @@ struct CohereModelFiles {
     }
 
     /// Jede benoetigte Datei ist da, jedes kompilierte Bundle hat Beschreibung, Programm und
-    /// Gewichte, und nichts ist mehr halb geladen.
+    /// Gewichte, nichts ist mehr halb geladen, und die Revisionsmarke passt.
     func isComplete(_ folder: URL) -> Bool {
         let fileManager = FileManager.default
         for file in requiredFiles where !fileManager.fileExists(atPath: folder.appendingPathComponent(file).path) {
             return false
         }
-        return CompiledModelCheck.isComplete(folder)
+        return revisionMatches(folder) && CompiledModelCheck.isComplete(folder)
+    }
+
+    func revisionMatches(_ folder: URL) -> Bool {
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent(Self.revisionMarkerName)),
+              let stored = String(data: data, encoding: .utf8) else { return false }
+        return stored.trimmingCharacters(in: .whitespacesAndNewlines) == revision
+    }
+
+    /// Nach einem Download, den FluidAudio ohne Fehler beendet hat. Ist der Staging-Ordner
+    /// trotzdem unvollstaendig (etwa ein uebriges `.partial` neben vollstaendigen Dateien,
+    /// das FluidAudios `FileDownloader.ensure` stehen laesst), wird er geloescht: Sonst
+    /// scheitert jeder weitere Versuch an derselben Datei. Bricht dagegen der Download selbst
+    /// ab (Netz), ruft der Aufrufer dies nicht auf, und die Teildateien bleiben zum
+    /// Fortsetzen. Fehler beim Verschieben kommen unveraendert beim Aufrufer an.
+    func installAfterDownload() throws {
+        guard isComplete(stagedDirectory) else {
+            try? FileManager.default.removeItem(at: stagingRoot)
+            throw InstallError.incompleteDownload
+        }
+        try installStaged()
     }
 
     /// Verschiebt einen vollstaendigen Download in einem Schritt an seinen Platz und ersetzt,

@@ -23,8 +23,20 @@ actor CohereTranscriber {
         CohereModelFiles(
             parent: AppSupportPaths.localModelsDirectoryURL.appendingPathComponent("cohere", isDirectory: true),
             folderName: repo.folderName,
-            requiredFiles: ModelNames.CohereTranscribe.requiredModels
+            // Der Standard-Download von 0.18.7: Encoder v3 und Decoder v4 (die `x * x`-Exporte,
+            // #1242) samt Zeitstempel-Dateien. Nicht die Variante "base": Die waehlt die alten
+            // Exporte, die auf manchen Neural Engines Muell dekodieren.
+            requiredFiles: ModelNames.CohereTranscribe.requiredModelsWithWordTimestamps,
+            revision: CohereModel.revision
         )
+    }
+
+    /// Pinnt das Hugging-Face-Repo auf `CohereModel.revision`, fuer Auflistung und Dateien
+    /// (`ModelRegistry.mapRevision` in `ModelHub.download`). `revisionOverrides` ist ein
+    /// ungeschuetzter globaler Wert: einmal beim Start setzen, bevor irgendetwas FluidAudio
+    /// nebenlaeufig nutzt.
+    static func pinModelRevision() {
+        ModelRegistry.revisionOverrides[repo.remotePath] = CohereModel.revision
     }
 
     static var modelsDirectoryURL: URL {
@@ -66,14 +78,15 @@ actor CohereTranscriber {
             try FileManager.default.createDirectory(at: files.stagingRoot, withIntermediateDirectories: true)
             // FluidAudio setzt `.partial`-Dateien fort und laedt Dateien mit falscher Groesse
             // neu, ein abgebrochener Staging-Ordner geht also einfach weiter. Ein Repo-Download
-            // meldet 0 bis 0,5 (FluidAudio 0.18.6, ProgressReporter); den Rest haelt FluidAudio
+            // meldet 0 bis 0,5 (FluidAudio 0.18.7, ProgressReporter); den Rest haelt FluidAudio
             // fuers Kompilieren frei, das hier erst in `prepare` passiert.
             try await ModelHub.download(Self.repo, to: files.stagingRoot) { progress in
                 let fraction = progress.fractionCompleted * 2
                 progressHandler(fraction.isFinite ? min(max(fraction, 0), 1) : 0)
             }
-            try? files.installStaged()
-            guard files.isInstalled else {
+            do {
+                try files.installAfterDownload()
+            } catch CohereModelFiles.InstallError.incompleteDownload {
                 throw LocalTranscriptionError.downloadedModelInvalid(CohereModel.modelName)
             }
         }
@@ -141,7 +154,9 @@ actor CohereTranscriber {
                 encoderDir: directory,
                 decoderDir: directory,
                 vocabDir: directory,
-                model: .transcribe2Nano
+                model: .transcribe2Nano,
+                // Nur Text. Laedt dann Encoder v3 und Decoder v4, ohne den Zeitstempel-Kopf.
+                wordTimestamps: false
             )
         }
         loadTask = task
