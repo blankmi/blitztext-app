@@ -91,6 +91,8 @@ struct AppSettings: Codable {
     /// Write the summary right after a meeting. Off: transcript by person only, faster;
     /// the summary can still be created later.
     var summarizesMeetings: Bool = true
+    /// Speech model for meetings and live notes; Cohere is a beta trial.
+    var meetingSpeechModel: MeetingSpeechModel = .parakeet
     /// The user's own modes ("Eigene Modi"), in menu order.
     var customModes: [CustomMode] = []
     /// E-Mail and Stichpunkte were added once, as on iOS; deleting them later sticks.
@@ -133,6 +135,7 @@ struct AppSettings: Codable {
         case automaticParagraphs
         case showsRecordingIndicator
         case summarizesMeetings
+        case meetingSpeechModel
         case customModes
         case hasSeededCustomModes
         case germanVariant
@@ -168,6 +171,7 @@ struct AppSettings: Codable {
         automaticParagraphs = try container.decodeIfPresent(Bool.self, forKey: .automaticParagraphs) ?? false
         showsRecordingIndicator = try container.decodeIfPresent(Bool.self, forKey: .showsRecordingIndicator) ?? true
         summarizesMeetings = try container.decodeIfPresent(Bool.self, forKey: .summarizesMeetings) ?? true
+        meetingSpeechModel = (try? container.decodeIfPresent(MeetingSpeechModel.self, forKey: .meetingSpeechModel)) ?? .parakeet
         customModes = (try? container.decodeIfPresent([CustomMode].self, forKey: .customModes)) ?? []
         hasSeededCustomModes = try container.decodeIfPresent(Bool.self, forKey: .hasSeededCustomModes) ?? false
         germanVariant = (try? container.decodeIfPresent(GermanVariant.self, forKey: .germanVariant)) ?? .automatic

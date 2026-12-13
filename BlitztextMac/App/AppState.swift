@@ -147,7 +147,8 @@ final class AppState {
         MeetingController.Settings(
             language: self.transcriptionSettings.language,
             postProcessor: self.postProcessor,
-            summarizes: self.appSettings.summarizesMeetings
+            summarizes: self.appSettings.summarizesMeetings,
+            speechModel: self.appSettings.meetingSpeechModel
         )
     }
 
@@ -306,6 +307,7 @@ final class AppState {
         }
         preferParakeetIfNothingInstalled()
         replaceWhisperOnIntel()
+        replaceUnsupportedMeetingSpeechModel()
         autoSelectFastLocalModelIfNeeded()
         prewarmLocalTranscriptionIfNeeded()
         upgradeParakeetIfNeeded()
@@ -982,6 +984,13 @@ final class AppState {
         guard !LocalTranscriptionService.whisperIsSupported,
               appSettings.selectedLocalTranscriptionModelName != ParakeetTranscriber.modelName else { return }
         appSettings.selectedLocalTranscriptionModelName = ParakeetTranscriber.modelName
+    }
+
+    /// Settings moved to a Mac where Cohere does not run (Intel): meetings go back to Parakeet
+    /// instead of asking for a model that cannot be installed here.
+    private func replaceUnsupportedMeetingSpeechModel() {
+        guard !MeetingSpeechModel.offered.contains(appSettings.meetingSpeechModel) else { return }
+        appSettings.meetingSpeechModel = .parakeet
     }
 
     private func autoSelectFastLocalModelIfNeeded() {

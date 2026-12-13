@@ -27,6 +27,7 @@ final class LiveNotesController {
     @ObservationIgnored private var microphone: MicrophoneFileTail
     @ObservationIgnored private let systemBuffer: LiveAudioBuffer?
     @ObservationIgnored private let language: String
+    @ObservationIgnored private let speechModel: MeetingSpeechModel
     @ObservationIgnored private let postProcessor: TranscriptPostProcessor
     @ObservationIgnored private let ownName: String?
     @ObservationIgnored private var timer: Timer?
@@ -45,10 +46,11 @@ final class LiveNotesController {
     /// What was said, stretch by stretch, for "Was habe ich verpasst?".
     @ObservationIgnored private var stretches: [(at: Date, text: String)] = []
 
-    init(microphoneURL: URL, systemBuffer: LiveAudioBuffer?, language: String, postProcessor: TranscriptPostProcessor, ownName: String?) {
+    init(microphoneURL: URL, systemBuffer: LiveAudioBuffer?, language: String, speechModel: MeetingSpeechModel, postProcessor: TranscriptPostProcessor, ownName: String?) {
         microphone = MicrophoneFileTail(url: microphoneURL)
         self.systemBuffer = systemBuffer
         self.language = language
+        self.speechModel = speechModel
         self.postProcessor = postProcessor
         self.ownName = ownName
     }
@@ -246,7 +248,7 @@ final class LiveNotesController {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("blitztext-live-\(UUID().uuidString).wav")
         defer { try? FileManager.default.removeItem(at: url) }
         try LiveAudioBuffer.write(samples, to: url)
-        return try await ParakeetTranscriber.shared.transcribeWords(audioURL: url, language: language)
+        return try await speechModel.words(audioURL: url, language: language)
     }
 
     // MARK: - Instructions

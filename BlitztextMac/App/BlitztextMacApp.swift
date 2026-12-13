@@ -459,7 +459,8 @@ enum MacMeetingCheck {
                     customTerms: [], replacements: [], correctCustomTerms: false, removeFillerWords: true,
                     language: "de", isDictionaryWord: DictionaryWordChecker.isKnownWord
                 ),
-                summarizes: summarizes
+                summarizes: summarizes,
+                speechModel: .toolRunChoice
             )
         }
         var audioURL: URL?
@@ -731,6 +732,7 @@ enum MacLiveNotesCheck {
             microphoneURL: microphone,
             systemBuffer: buffer,
             language: "de",
+            speechModel: .toolRunChoice,
             postProcessor: TranscriptPostProcessor(removeFillerWords: true, language: "de"),
             ownName: MeetingController.ownName
         )

@@ -799,6 +799,16 @@ struct CustomizeSettingsView: View {
                     ModelRatingPanel(rating: rating, modelName: appState.selectedLocalModelName)
                 }
 
+                // Installing goes through this picker, so whoever came from the meeting notice
+                // now dictates with the meeting model too; switching back keeps it for meetings.
+                if appState.selectedLocalModelName == appState.appSettings.meetingSpeechModel.localModelName,
+                   localModelOptions.count > 1 {
+                    Text("F\u{00FC}r Meetings muss \(appState.appSettings.meetingSpeechModel.displayName) installiert sein. Nach der Installation kannst du f\u{00FC}r Diktate wieder ein anderes Modell w\u{00E4}hlen.")
+                        .font(.ui(12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 if appState.selectedLocalModelName == CohereTranscriber.modelName,
                    let note = CohereModel.fallbackNote(for: appState.transcriptionSettings.language) {
                     Text(note)
@@ -894,6 +904,8 @@ struct CustomizeSettingsView: View {
             }
 
             if pane == .meeting {
+            MeetingSpeechSection(appState: appState)
+
             LocalLanguageModelSection()
 
             MeetingNotesSection()

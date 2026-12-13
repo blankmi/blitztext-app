@@ -195,7 +195,7 @@ struct MeetingView: View {
             }
             .glassPanel()
 
-            if let blocker = MeetingController.blocker {
+            if let blocker = MeetingController.blocker(for: appState.appSettings.meetingSpeechModel) {
                 NoticeRow(
                     icon: "exclamationmark.triangle.fill",
                     title: blocker,
@@ -218,7 +218,7 @@ struct MeetingView: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.filledAction)
-            .disabled(MeetingController.blocker != nil)
+            .disabled(MeetingController.blocker(for: appState.appSettings.meetingSpeechModel) != nil)
         }
     }
 
@@ -691,7 +691,9 @@ struct MeetingView: View {
         let minutes = Int((record.duration / 60).rounded())
         let duration = minutes < 1 ? "unter 1 Min." : "\(minutes) Min."
         let people = record.speakers.count == 1 ? "1 Person" : "\(record.speakers.count) Personen"
-        return "\(duration), \(people)"
+        // Which speech model wrote it, to tell trial meetings apart; older meetings say nothing.
+        let model = record.transcriptionModel.map { ", \($0)" } ?? ""
+        return "\(duration), \(people)\(model)"
     }
 
     private func color(for speaker: Int) -> Color {

@@ -1,10 +1,10 @@
 import Foundation
 
 /// Fork: Cohere Transcribe 2.0 Nano (Cohere Labs, Apache 2.0) als drittes lokales
-/// Sprachmodell, fuer Diktate und Audiodateien. Meetings und Live-Notizen bleiben bei
-/// Parakeet: Sprecherzuordnung und Live-Notizen sind auf Parakeets Wort-Zeitstempel gebaut
-/// und damit geprueft. FluidAudio 0.18.7 liefert fuer Cohere zwar Wort-Zeitstempel, die App
-/// laedt sie aber nicht (`wordTimestamps: false`).
+/// Sprachmodell, fuer Diktate und Audiodateien. Fuer Meetings und Live-Notizen als Beta
+/// waehlbar (`MeetingSpeechModel`), Standard bleibt Parakeet: Cohere-Wortzeiten sind upstream
+/// nur fuer Englisch, Franzoesisch und Niederlaendisch geprueft. Unvollstaendige Zeiten
+/// lassen die Auswertung scheitern (`MeetingWordTimes`), statt Sprache zu verlieren.
 ///
 /// Alles hier kommt ohne FluidAudio aus, damit die Tests es kompilieren koennen; das Modell
 /// selbst laeuft in `CohereTranscriber`.

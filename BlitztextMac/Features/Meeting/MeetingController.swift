@@ -22,6 +22,7 @@ final class MeetingController {
         let language: String
         let postProcessor: TranscriptPostProcessor
         let summarizes: Bool
+        let speechModel: MeetingSpeechModel
     }
 
     private(set) var phase: Phase = .idle {
@@ -60,6 +61,8 @@ final class MeetingController {
     @ObservationIgnored private var processingTask: Task<Void, Never>?
     /// Only the latest evaluation may change the phase; a cancelled one must not reset it.
     @ObservationIgnored private var evaluation = 0
+    /// The speech model the running (or last) recording started with.
+    @ObservationIgnored private var recordingSpeechModel: MeetingSpeechModel = .parakeet
 
     init(store: MeetingStore, settings: @escaping () -> Settings) {
         self.store = store
@@ -83,11 +86,13 @@ final class MeetingController {
         return false
     }
 
-    /// Meetings need Parakeet: its word timings place every word with a person.
-    static var blocker: String? {
-        ParakeetTranscriber.isInstalled
+    /// Meetings need the speech model chosen for them, whatever model dictation uses: its word
+    /// timings place every word with a person, remove the echo and interleave microphone and
+    /// system sound.
+    static func blocker(for model: MeetingSpeechModel) -> String? {
+        model.isInstalled
             ? nil
-            : "F\u{00FC}r Meetings braucht Blitztext Parakeet. Bitte in den Einstellungen unter Modelle laden."
+            : "F\u{00FC}r die Sprecherzuordnung in Meetings braucht Blitztext \(model.displayName), unabh\u{00E4}ngig vom Diktatmodell. Bitte unter \u{201E}Modelle\u{201C} installieren."
     }
 
     /// Recording the Mac's sound needs Core Audio taps.
@@ -103,7 +108,10 @@ final class MeetingController {
         case .idle, .showing, .failed: break
         case .recording, .processing: return
         }
-        guard Self.blocker == nil else { return }
+        // Read once: live notes and the evaluation after this recording use the same model.
+        let speechModel = settingsProvider().speechModel
+        guard Self.blocker(for: speechModel) == nil else { return }
+        recordingSpeechModel = speechModel
         notice = nil
         MeetingNotifier.requestPermission()
 
@@ -153,6 +161,7 @@ final class MeetingController {
                     microphoneURL: record.audioURL,
                     systemBuffer: isRecordingSystemAudio ? liveBuffer : nil,
                     language: settings.language,
+                    speechModel: speechModel,
                     postProcessor: settings.postProcessor,
                     ownName: Self.ownName
                 )
@@ -234,7 +243,7 @@ final class MeetingController {
     /// Ends the recording and starts the evaluation.
     func stop() {
         guard case .recording = phase, let id = finishRecording() else { return }
-        process(id)
+        process(id, speechModel: recordingSpeechModel)
     }
 
     /// Throws a running recording away, audio included.
@@ -320,9 +329,12 @@ final class MeetingController {
     // MARK: - Evaluation
 
     /// Runs (or retries) transcription, speaker detection and the summary for a stored meeting.
-    func process(_ meetingID: UUID) {
+    /// `speechModel` is the one the recording started with; a retry takes the current setting,
+    /// so a meeting that failed with Cohere can be evaluated again with Parakeet.
+    func process(_ meetingID: UUID, speechModel: MeetingSpeechModel? = nil) {
         guard var record = store.meeting(id: meetingID), record.id != recordingID else { return }
         let settings = settingsProvider()
+        let speechModel = speechModel ?? settings.speechModel
         processingTask?.cancel()
         evaluation += 1
         let current = evaluation
@@ -354,10 +366,7 @@ final class MeetingController {
             }
 
             do {
-                let words = try await ParakeetTranscriber.shared.transcribeWords(
-                    audioURL: record.audioURL,
-                    language: settings.language
-                )
+                let words = try await speechModel.words(audioURL: record.audioURL, language: settings.language)
                 try Task.checkCancellation()
 
                 let paragraphs: [SpeakerAlignment.Paragraph]
@@ -369,9 +378,13 @@ final class MeetingController {
                 if FileManager.default.fileExists(atPath: record.systemAudioURL.path) {
                     update(.processing("Ton des Macs wird transkribiert ..."))
                     do {
-                        system = try await Self.transcribeSystemAudio(record.systemAudioURL, language: settings.language)
+                        system = try await Self.transcribeSystemAudio(record.systemAudioURL, language: settings.language, model: speechModel)
                     } catch is CancellationError {
                         throw CancellationError()
+                    } catch let error where speechModel == .cohere {
+                        // Cohere is a trial: going on with the microphone alone would delete the
+                        // system track on success. Fails instead, both tracks stay for a retry.
+                        throw error
                     } catch {
                         // The microphone alone still gives a transcript, e.g. when a crash left the file unreadable.
                         notice = "Der Ton des Macs lie\u{00DF} sich nicht auswerten, ausgewertet wird nur das Mikrofon. (\(error.localizedDescription))"
@@ -418,6 +431,7 @@ final class MeetingController {
                     return
                 }
                 record.turns = transcribed
+                record.transcriptionModel = speechModel.displayName
 
                 if settings.summarizes {
                     let model = MeetingModel.shared.candidates().list.first
@@ -448,7 +462,7 @@ final class MeetingController {
 
     /// The other people of an online meeting. Nil when the file holds no speech, e.g. one cut
     /// short by a crash; the microphone then is the whole meeting.
-    private static func transcribeSystemAudio(_ url: URL, language: String) async throws -> (words: [TimedWord], wav: URL)? {
+    private static func transcribeSystemAudio(_ url: URL, language: String, model: MeetingSpeechModel) async throws -> (words: [TimedWord], wav: URL)? {
         // About 1.4 GB an hour: on the main actor this froze Blitztext for seconds, shortcuts
         // included. Converted away from it, like an audio file (`AudioFileController`).
         let wav = try await Task.detached(priority: .userInitiated) {
@@ -457,7 +471,7 @@ final class MeetingController {
         do {
             // Cancelled during the conversion: no transcription nobody waits for.
             try Task.checkCancellation()
-            let words = try await ParakeetTranscriber.shared.transcribeWords(audioURL: wav, language: language)
+            let words = try await model.words(audioURL: wav, language: language)
             guard !words.isEmpty else {
                 try? FileManager.default.removeItem(at: wav)
                 return nil
