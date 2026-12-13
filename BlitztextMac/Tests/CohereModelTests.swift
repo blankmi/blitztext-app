@@ -52,11 +52,13 @@ final class CohereModelTests: XCTestCase {
         XCTAssertTrue(CohereModel.attribution.contains(CohereModel.modelPageURL.absoluteString))
     }
 
-    /// Bis zum Vergleich aus Schritt 1 keine erfundenen Balken.
-    func testRatingHasNoBarsBeforeTheBenchmark() {
-        XCTAssertNil(CohereModel.rating.speed)
-        XCTAssertNil(CohereModel.rating.accuracy)
-        XCTAssertFalse(CohereModel.rating.hasBars)
+    /// Werte aus dem gepaarten Vergleich in Schritt 1, mit den Formeln aus `LocalModelRating`.
+    func testRatingUsesTheBenchmarkValues() {
+        XCTAssertEqual(CohereModel.rating.accuracy, 0.81)
+        XCTAssertEqual(CohereModel.rating.speed, 0.75)
+        XCTAssertTrue(CohereModel.rating.hasBars)
+        XCTAssertEqual(CohereModel.rating.accuracy!, 1 - 4.81 / 25, accuracy: 0.005)
+        XCTAssertEqual(CohereModel.rating.speed!, log10(140.0 * 84 / 226) / log10(200), accuracy: 0.005)
         XCTAssertEqual(CohereModel.rating.languages, "Erkennt die Sprache selbst: Deutsch, Englisch und 12 weitere Sprachen.")
         XCTAssertEqual(CohereModel.rating.sizeLabel, "~585 MB")
     }

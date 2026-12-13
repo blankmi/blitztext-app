@@ -12,7 +12,7 @@ All speech recognition in Blitztext runs on your Mac. The app does not bundle a 
 
 - Used for dictations and audio files. Meetings and live notes stay on Parakeet, whose word timestamps the speaker assignment is built and tested on; the app loads Cohere for text only.
 - The app downloads into `~/Library/Application Support/Blitztext/models/cohere/download/` first and moves the folder into place (`cohere/cohere-transcribe-2.0-nano/q8/`) once every file is complete and comes from the pinned revision. After a pin change in a later version, the old copy no longer counts as installed: reinstall Cohere to use it again. An interrupted download continues on the next try.
-- Speed and accuracy bars are not shown yet; they follow once our German FLEURS comparison with Parakeet Ultra is done.
+- In our run of FluidAudio's German FLEURS benchmark (the same 350 samples, Apple M5 Max) Nano and Parakeet Ultra are about equally accurate: 4.81 against 4.88 % WER, a difference within the noise. Ultra is about 2.7 times faster (226x against 84x real time); both are quick for dictation.
 
 ## Whisper Models
 

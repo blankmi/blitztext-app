@@ -119,6 +119,16 @@ steht ein Benchmark vor jeder App-Aenderung (Schritt 1).
   archiviert. Ein Lauf mit Whisper Turbo kommt nur dazu, wenn dieser Vergleich
   die Entscheidung tatsaechlich traegt. Die 5,8 % gelten fuer das upstream
   large-v3-turbo, die App nutzt quantisierte Gewichte.
+- **Ergebnis (2026-12-13, Apple M5 Max, v0.18.7, `revision` gepinnt, Nano ohne
+  Wort-Zeitstempel wie in der App):** Ultra 4,88 % WER / 1,34 % CER bei 226x
+  Echtzeit; Nano mit Deutsch 4,81 % / 1,86 % bei 84x, mit Erkennung 4,68 % /
+  1,80 %. Gepaarte WER-Differenz Nano minus Ultra -0,0636 Punkte (Bootstrap-95 %
+  -0,58 bis +0,47), mit Erkennung -0,1982 (-0,75 bis +0,35): gleich, also Go.
+  Die CER ist bei Nano messbar hoeher (+0,52, 95 % +0,16 bis +0,95), vor allem
+  Namen und Getrennt-/Zusammenschreibung. `.clean` liefert dieselben Werte wie
+  `.verbatim`. Kein leerer und kein ausufernder Text, #1242 trat auf diesem Chip
+  nicht auf. Parakeet bleibt Standard (kein klarer Vorsprung). Offen: die 10
+  eigenen Kurzdiktate, M1/M2 Pro und macOS 14.
 
 ### Schritt 2: `CohereTranscriber`
 

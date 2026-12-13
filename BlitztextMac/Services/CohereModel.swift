@@ -66,14 +66,19 @@ enum CohereModel {
         return "\(displayName) kennt die gewählte Sprache nicht und erkennt die Sprache deshalb selbst. Dabei kann Text in einer falschen Sprache entstehen."
     }
 
-    /// TODO(Schritt 1): Tempo und Genauigkeit erst nach dem gepaarten FLEURS-Vergleich mit
-    /// Parakeet Ultra eintragen (docs/superpowers/specs/2026-12-12-cohere-transcribe-design.md),
-    /// mit denselben Formeln wie bei `LocalModelRating`. Bis dahin zeigt die App keine Balken.
+    /// Tempo und Genauigkeit aus dem gepaarten Vergleich in Schritt 1
+    /// (docs/superpowers/specs/2026-12-12-cohere-transcribe-design.md), mit denselben Formeln
+    /// wie bei `LocalModelRating`: Blitztexts Lauf von FluidAudios FLEURS-Benchmark, dieselben
+    /// 350 deutschen Clips auf v0.18.7 und `revision`, Apple M5 Max, Deutsch vorgegeben,
+    /// Modus verbatim, ohne Wort-Zeitstempel wie in der App.
+    /// Genauigkeit: 4,81 % WER (Parakeet Ultra im selben Lauf 4,88 %), also 1 - 4,81 / 25.
+    /// Tempo: 84x Echtzeit gegen 226x fuer Ultra im selben Lauf. Die Skala rechnet mit
+    /// M4-Pro-Werten, darum auf Ultras rund 140x umgerechnet: 140 * 84 / 226, rund 52x.
     /// Groesse: die q8-Dateien des Standard-Downloads bei `revision` (Encoder v3, Decoder v4,
     /// Zeitstempel-Kopf, Vokabular, Alignment-Tokenizer), zusammen 585.262.001 Bytes.
     static let rating = LocalModelRating(
-        speed: nil,
-        accuracy: nil,
+        speed: 0.75,
+        accuracy: 0.81,
         sizeLabel: "~585 MB",
         languages: "Erkennt die Sprache selbst: Deutsch, Englisch und 12 weitere Sprachen."
     )
