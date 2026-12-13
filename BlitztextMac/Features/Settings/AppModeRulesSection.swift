@@ -107,10 +107,10 @@ struct AppModeRulesSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if (rules.contains(where: { appState.needsLanguageModel(shown($0.mode)) })
-                || websiteRules.contains(where: { appState.needsLanguageModel(shown($0.mode)) }))
-                && !appState.canRewrite {
-                Text("KI-Modi brauchen Apple Intelligence oder einen API-Key. Bis dahin diktiert Blitztext dort wortgenau.")
+            if (rules.map(\.mode) + websiteRules.map(\.mode)).map(shown).contains(where: { mode in
+                appState.needsLanguageModel(mode) && !appState.canRewrite(mode)
+            }) {
+                Text("Ein KI-Modus hier hat kein Modell, das laufen kann. \(ModeAI.missingModelText) Bis dahin diktiert Blitztext dort wortgenau.")
                     .font(.ui(12))
                     .foregroundStyle(BlitztextTheme.danger)
                     .fixedSize(horizontal: false, vertical: true)

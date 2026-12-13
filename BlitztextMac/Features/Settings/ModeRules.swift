@@ -66,6 +66,33 @@ extension WebsiteModeRule {
 
 /// What hangs on an own mode besides its definition: its own shortcut (keyed by the mode's
 /// raw value) and the app and website rules that use it.
+/// Which mode the Blitztext shortcut starts from the rules "Modus je App" and "Modus je
+/// Website". Pure, so precedence is tested without running apps.
+enum ModeRuleResolution {
+    /// The most specific website rule wins over the browser's rule, also when its mode cannot
+    /// run: then plain dictation, never the browser's mode (which may send the text and the
+    /// cursor context to another model). Browser rules only count when no website matched.
+    /// - Parameter host: The address of the browser tab, nil outside browsers.
+    static func mode(
+        bundleID: String?,
+        host: String?,
+        appRules: [AppModeRule],
+        websiteRules: [WebsiteModeRule],
+        isAvailable: (WorkflowType) -> Bool
+    ) -> WorkflowType {
+        if let host,
+           let rule = websiteRules
+               .filter({ WebsiteHost.matches(host, rule: $0.host) })
+               .max(by: { $0.host.count < $1.host.count }) {
+            return isAvailable(rule.mode) ? rule.mode : .tapTalk
+        }
+        if let rule = appRules.first(where: { $0.bundleID == bundleID }), isAvailable(rule.mode) {
+            return rule.mode
+        }
+        return .tapTalk
+    }
+}
+
 enum CustomModeLinks {
     /// Removes the mode and its shortcut; its app and website rules go back to Blitztext.
     static func delete(
