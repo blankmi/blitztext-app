@@ -58,7 +58,7 @@ final class CohereModelTests: XCTestCase {
         XCTAssertEqual(CohereModel.rating.speed, 0.75)
         XCTAssertTrue(CohereModel.rating.hasBars)
         XCTAssertEqual(CohereModel.rating.accuracy!, 1 - 4.81 / 25, accuracy: 0.005)
-        XCTAssertEqual(CohereModel.rating.speed!, log10(140.0 * 84 / 226) / log10(200), accuracy: 0.005)
+        XCTAssertEqual(CohereModel.rating.speed!, log10(140.0 * 83.80 / 225.76) / log10(200), accuracy: 0.005)
         XCTAssertEqual(CohereModel.rating.languages, "Erkennt die Sprache selbst: Deutsch, Englisch und 12 weitere Sprachen.")
         XCTAssertEqual(CohereModel.rating.sizeLabel, "~585 MB")
     }

@@ -123,7 +123,11 @@ steht ein Benchmark vor jeder App-Aenderung (Schritt 1).
   Wort-Zeitstempel wie in der App):** Ultra 4,88 % WER / 1,34 % CER bei 226x
   Echtzeit; Nano mit Deutsch 4,81 % / 1,86 % bei 84x, mit Erkennung 4,68 % /
   1,80 %. Gepaarte WER-Differenz Nano minus Ultra -0,0636 Punkte (Bootstrap-95 %
-  -0,58 bis +0,47), mit Erkennung -0,1982 (-0,75 bis +0,35): gleich, also Go.
+  -0,58 bis +0,47), mit Erkennung -0,1982 (-0,75 bis +0,35): kein klarer
+  WER-Sieger (das belegt keine Gleichwertigkeit), also Go. Erkennung bleibt
+  Diagnose. Tempo als Summe Dauer / Summe Rechenzeit: Nano 83,80x, Ultra
+  225,76x; FluidAudios Cohere-Benchmark misst ohne Laden der Datei, der
+  Parakeet-Benchmark mit, das beguenstigt Nano um einen unbekannten Teil.
   Die CER ist bei Nano messbar hoeher (+0,52, 95 % +0,16 bis +0,95), vor allem
   Namen und Getrennt-/Zusammenschreibung. `.clean` liefert dieselben Werte wie
   `.verbatim`. Kein leerer und kein ausufernder Text, #1242 trat auf diesem Chip

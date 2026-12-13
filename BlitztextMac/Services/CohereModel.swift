@@ -72,8 +72,11 @@ enum CohereModel {
     /// 350 deutschen Clips auf v0.18.7 und `revision`, Apple M5 Max, Deutsch vorgegeben,
     /// Modus verbatim, ohne Wort-Zeitstempel wie in der App.
     /// Genauigkeit: 4,81 % WER (Parakeet Ultra im selben Lauf 4,88 %), also 1 - 4,81 / 25.
-    /// Tempo: 84x Echtzeit gegen 226x fuer Ultra im selben Lauf. Die Skala rechnet mit
-    /// M4-Pro-Werten, darum auf Ultras rund 140x umgerechnet: 140 * 84 / 226, rund 52x.
+    /// Tempo: Summe Audiodauer / Summe Rechenzeit, 83,80x gegen 225,76x fuer Ultra im selben
+    /// Lauf. Die Skala rechnet mit M4-Pro-Werten, darum auf Ultras rund 140x umgerechnet:
+    /// 140 * 83,80 / 225,76, rund 52x (0,746). Grobe Schaetzung: FluidAudios Cohere-Benchmark
+    /// misst ohne das Laden der Datei, der Parakeet-Benchmark mit; das beguenstigt Nano um
+    /// einen unbekannten Teil. Die Zeit bis zum Text bei kurzen Diktaten ist nicht gemessen.
     /// Groesse: die q8-Dateien des Standard-Downloads bei `revision` (Encoder v3, Decoder v4,
     /// Zeitstempel-Kopf, Vokabular, Alignment-Tokenizer), zusammen 585.262.001 Bytes.
     static let rating = LocalModelRating(
