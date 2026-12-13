@@ -1073,6 +1073,8 @@ enum MacSnapshots {
             modifierFlags: NSEvent.ModifierFlags([.control, .option]).rawValue,
             keyLabel: "K"
         )
+        // The second takes fn + Cmd from Emoji, as an own mode can.
+        appState.appSettings.assignFnChord(.command, to: .custom(sampleCustomModes[1].id))
         CustomModesSection.debugExpandedID = sampleCustomModes[0].id
         for (mode, name) in [("light", NSAppearance.Name.aqua), ("dark", NSAppearance.Name.darkAqua)] {
             let appearance = NSAppearance(named: name)
