@@ -129,8 +129,8 @@ steht ein Benchmark vor jeder App-Aenderung (Schritt 1).
   225,76x; FluidAudios Cohere-Benchmark misst ohne Laden der Datei, der
   Parakeet-Benchmark mit, das beguenstigt Nano um einen unbekannten Teil.
   Die CER ist bei Nano messbar hoeher (+0,52, 95 % +0,16 bis +0,95), vor allem
-  Namen und Getrennt-/Zusammenschreibung. `.clean` liefert dieselben Werte wie
-  `.verbatim`. Kein leerer und kein ausufernder Text, #1242 trat auf diesem Chip
+  Namen und Getrennt-/Zusammenschreibung. Bei `.clean` unterscheidet sich nur
+  ein Transkript von `.verbatim` (WER 4,80 % statt 4,81 %). Kein leerer und kein ausufernder Text, #1242 trat auf diesem Chip
   nicht auf. Parakeet bleibt Standard (kein klarer Vorsprung). Offen: die 10
   eigenen Kurzdiktate, M1/M2 Pro und macOS 14.
 
