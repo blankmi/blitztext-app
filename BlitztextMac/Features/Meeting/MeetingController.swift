@@ -420,7 +420,7 @@ final class MeetingController {
                 record.turns = transcribed
 
                 if settings.summarizes {
-                    let model = LocalModelStore.shared.preferredInstalled
+                    let model = MeetingModel.shared.candidates().list.first
                     update(.processing(model.map { "Wird zusammengefasst (\($0.name), lokal) ..." } ?? "Wird zusammengefasst ..."))
                     await summarize(&record)
                     try Task.checkCancellation()
@@ -492,50 +492,59 @@ final class MeetingController {
         await liveNotesShutdown?.value
         liveNotesShutdown = nil
         let transcript = record.transcriptText(ownName: Self.ownName)
-        // Why the local model did not summarize, when it was tried.
-        var localFailure: String?
-        #if arch(arm64)
-        if let variant = LocalModelStore.shared.preferredInstalled {
-            let model = LocalLanguageModel(folder: LocalModelStore.folder(for: variant))
-            do {
-                try await model.load()
-                let backend = MeetingSummarizer.Backend(characterLimit: Self.localModelCharacterLimit) { instruction, text in
-                    try await model.complete(instruction: instruction, text: text, maxTokens: 1_500)
+        // Why the models on this Mac did not summarize, when they were tried.
+        let (candidates, skipped) = MeetingModel.shared.candidates()
+        var failures: [String] = skipped.map { [$0] } ?? []
+        func note(_ used: String?) -> String? {
+            let parts = failures + (used.map { [$0] } ?? [])
+            return parts.isEmpty ? nil : parts.joined(separator: " ")
+        }
+        for candidate in candidates {
+            // Cancelled: no further model is loaded or asked.
+            if Task.isCancelled { return }
+            switch candidate {
+            case .builtIn(let variant):
+                #if arch(arm64)
+                let model = LocalLanguageModel(folder: LocalModelStore.folder(for: variant))
+                do {
+                    try await model.load()
+                    let backend = MeetingSummarizer.Backend(characterLimit: Self.localModelCharacterLimit) { instruction, text in
+                        try await model.complete(instruction: instruction, text: text, maxTokens: 1_500)
+                    }
+                    record.summary = try await MeetingSummarizer.summarize(transcript, engine: .automatic, backend: backend)
+                    record.summaryNote = note(failures.isEmpty ? nil : "Zusammengefasst mit \(variant.name).")
+                    await model.unload()
+                    return
+                } catch {
+                    failures.append("\(variant.name) konnte nicht zusammenfassen (\(error.localizedDescription)).")
                 }
-                record.summary = try await MeetingSummarizer.summarize(transcript, engine: .automatic, backend: backend)
-                record.summaryNote = nil
                 await model.unload()
-                return
-            } catch {
-                localFailure = "\(variant.name) konnte nicht zusammenfassen (\(error.localizedDescription))."
-            }
-            await model.unload()
-        }
-        #endif
-        // A model server on this Mac (Ollama, LM Studio, mlx_lm via "Eigene Adresse") keeps
-        // the meeting on the device just like Apple Intelligence; cloud providers never run.
-        if let config = AIClient.providerOnThisMac {
-            do {
-                let server = MeetingSummarizer.Backend(characterLimit: Self.localModelCharacterLimit) { instruction, text in
-                    try await AIClient.complete(instruction: instruction, text: text, config: config)
+                #endif
+            case .localServer, .legacyServer:
+                // A model server on this Mac keeps the meeting on the device like Apple
+                // Intelligence; cloud providers never run.
+                do {
+                    let server = MeetingSummarizer.Backend(characterLimit: Self.localModelCharacterLimit) { instruction, text in
+                        try await candidate.complete(instruction: instruction, text: text)
+                    }
+                    record.summary = try await MeetingSummarizer.summarize(transcript, engine: .automatic, backend: server)
+                    // Always say so: the user should see that the server wrote the summary.
+                    record.summaryNote = note("Zusammengefasst mit \(candidate.name) auf diesem Mac.")
+                    return
+                } catch {
+                    failures.append("\(candidate.name) auf diesem Mac konnte nicht zusammenfassen (\(error.localizedDescription)).")
                 }
-                record.summary = try await MeetingSummarizer.summarize(transcript, engine: .automatic, backend: server)
-                // Always say so: the user should see that the server wrote the summary.
-                let used = "Zusammengefasst mit \(config.model) auf diesem Mac."
-                record.summaryNote = localFailure.map { "\($0) \(used)" } ?? used
-                return
-            } catch {
-                localFailure = [localFailure, "\(config.model) auf diesem Mac konnte nicht zusammenfassen (\(error.localizedDescription))."]
-                    .compactMap { $0 }.joined(separator: " ")
             }
         }
+        let localFailure = note(nil)
+        if Task.isCancelled { return }
         guard TextRewriter.isLocalAvailable else {
             if let localFailure {
                 // An earlier summary stays.
                 record.summaryNote = localFailure
             } else {
-                record.summary = nil
-                record.summaryNote = "F\u{00FC}r die Zusammenfassung braucht Blitztext Apple Intelligence, ein lokales KI-Modell (Einstellungen, Meeting) oder einen Modell-Server auf diesem Mac (Eigene Adresse mit localhost). Meetings gehen nie an einen Anbieter im Internet."
+                // An earlier summary stays here too.
+                record.summaryNote = "F\u{00FC}r die Zusammenfassung braucht Blitztext Apple Intelligence, ein lokales KI-Modell (Einstellungen, Meeting) oder einen lokalen Modell-Server wie Ollama oder LM Studio (Einstellungen, Modelle). Meetings gehen nie an einen Anbieter im Internet."
             }
             return
         }

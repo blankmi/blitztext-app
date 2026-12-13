@@ -167,9 +167,18 @@ final class AppState {
         return AIProviderStore.isConfigured
     }
 
+    /// Where the AI modes go right now. Reads the observable settings, so views follow changes.
+    var aiRoute: TextRewriter.Route {
+        _ = aiKeyRevision
+        _ = aiProvider
+        _ = LocalServerSettings.shared.config
+        return TextRewriter.route(engine: appSettings.rewriteEngine)
+    }
+
     /// Name of the provider that AI modes use right now, nil when everything stays on this Mac.
     var providerInUse: String? {
         _ = aiKeyRevision
+        _ = LocalServerSettings.shared.config
         guard !TextRewriter.runsLocally(engine: appSettings.rewriteEngine), isAIProviderReady else { return nil }
         return aiProvider?.provider.displayName
     }
@@ -178,6 +187,7 @@ final class AppState {
     var canRewrite: Bool {
         _ = aiKeyRevision
         _ = aiProvider
+        _ = LocalServerSettings.shared.config
         return TextRewriter.canRewrite(engine: appSettings.rewriteEngine)
     }
     /// The setup assistant opens until it is finished or put off with "Später". Granting a

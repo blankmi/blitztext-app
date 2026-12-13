@@ -20,32 +20,39 @@ struct PipelineOverviewSection: View {
                 title: "KI-Modi (Blitztext+, $%&!, :))",
                 model: aiModel,
                 detail: aiDetail,
-                ready: appState.canRewrite
+                ready: aiReady
             )
         }
     }
 
-    private var runsLocally: Bool {
-        TextRewriter.runsLocally(engine: appState.appSettings.rewriteEngine)
+    private var aiReady: Bool {
+        if case .localServer(let server) = appState.aiRoute { return server.isUsable }
+        return appState.canRewrite
     }
 
     private var aiModel: String {
-        if runsLocally { return "Apple Intelligence" }
-        if let provider = appState.providerInUse { return provider }
-        return "Nicht eingerichtet"
+        switch appState.aiRoute {
+        case .onDevice: return "Apple Intelligence"
+        case .localServer(let server): return server.isUsable ? server.modelDescription : "\(server.kind.displayName), kein Modell gew\u{00E4}hlt"
+        case .provider(let config): return config.provider.displayName
+        case .none: return "Nicht eingerichtet"
+        }
     }
 
     private var aiDetail: String {
-        if runsLocally {
+        switch appState.aiRoute {
+        case .onDevice:
             return "Lokal auf diesem Mac, ohne Internet."
-        }
-        if appState.providerInUse != nil {
+        case .localServer(let server):
+            return "Die Texte gehen nur an \(server.kind.displayName) auf diesem Mac, nie die Sprache."
+        case .provider:
             // Must match the setting: with cursor context on, that text goes along too.
             return appState.appSettings.aiSeesFieldContext
                 ? "\u{00DC}ber deinen API-Key. Der erkannte Text und der Text am Cursor gehen an den Anbieter, nie die Sprache."
                 : "\u{00DC}ber deinen API-Key. Nur der erkannte Text geht an den Anbieter, nie die Sprache."
+        case .none:
+            return "Apple Intelligence einschalten, unter Modelle einen lokalen Modell-Server w\u{00E4}hlen oder einen Modell-Anbieter mit API-Key hinterlegen. Wortgenaues Diktieren geht auch ohne."
         }
-        return "Apple Intelligence einschalten oder unter Modelle einen Modell-Anbieter mit API-Key hinterlegen. Wortgenaues Diktieren geht auch ohne."
     }
 
     private func row(step: String, title: String, model: String, detail: String, ready: Bool) -> some View {

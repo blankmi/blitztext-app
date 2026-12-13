@@ -56,7 +56,7 @@ final class LiveNotesController {
     /// Notes need a model on this Mac: a downloaded one, a model server on localhost or
     /// Apple Intelligence.
     static var isAvailable: Bool {
-        LocalModelStore.shared.preferredInstalled != nil || AIClient.providerOnThisMac != nil || TextRewriter.isLocalAvailable
+        !MeetingModel.shared.candidates().list.isEmpty || TextRewriter.isLocalAvailable
     }
 
     func start() {
@@ -314,8 +314,8 @@ enum LiveNotesFailure: LocalizedError {
     }
 }
 
-/// The model behind the live notes: the downloaded local model if there is one and it
-/// loads, otherwise Apple Intelligence. Never a cloud provider, whatever the engine setting.
+/// The model behind the live notes: the first model on this Mac from the meeting model
+/// choice that loads or answers, otherwise Apple Intelligence. Never a cloud provider, whatever the engine setting.
 /// The local model stays loaded for the whole meeting.
 struct LiveNotesBackend {
     let name: String
@@ -327,41 +327,51 @@ struct LiveNotesBackend {
     @MainActor
     static func make() async throws -> LiveNotesBackend {
         var localFailure: Error?
-        #if arch(arm64)
-        if let variant = LocalModelStore.shared.preferredInstalled {
-            let model = LocalLanguageModel(folder: LocalModelStore.folder(for: variant))
-            do {
-                try await model.load()
-                return LiveNotesBackend(
-                    name: variant.name,
-                    characterLimit: MeetingController.localModelCharacterLimit,
-                    // Cut-off notes would be the base of every later update; better keep the last ones.
-                    complete: { instruction, text in
-                        do {
-                            return try await model.complete(instruction: instruction, text: text, maxTokens: 1_500, failsWhenCutOff: true)
-                        } catch LocalLanguageModel.Failure.cutOff {
-                            throw LiveNotesFailure.answerCutOff
-                        }
-                    },
-                    close: { await model.unload() }
-                )
-            } catch {
-                await model.unload()
-                localFailure = error
+        for candidate in MeetingModel.shared.candidates().list {
+            try Task.checkCancellation()
+            switch candidate {
+            case .builtIn(let variant):
+                #if arch(arm64)
+                let model = LocalLanguageModel(folder: LocalModelStore.folder(for: variant))
+                do {
+                    try await model.load()
+                    return LiveNotesBackend(
+                        name: variant.name,
+                        characterLimit: MeetingController.localModelCharacterLimit,
+                        // Cut-off notes would be the base of every later update; better keep the last ones.
+                        complete: { instruction, text in
+                            do {
+                                return try await model.complete(instruction: instruction, text: text, maxTokens: 1_500, failsWhenCutOff: true)
+                            } catch LocalLanguageModel.Failure.cutOff {
+                                throw LiveNotesFailure.answerCutOff
+                            }
+                        },
+                        close: { await model.unload() }
+                    )
+                } catch {
+                    await model.unload()
+                    localFailure = error
+                }
+                #endif
+            case .localServer, .legacyServer:
+                // A model server on this Mac keeps the notes on the device; cloud providers
+                // never run. Checked now, so a stopped server falls through to the next model.
+                do {
+                    try await candidate.verify()
+                    return LiveNotesBackend(
+                        name: "\(candidate.name) auf diesem Mac",
+                        characterLimit: MeetingController.localModelCharacterLimit,
+                        complete: { instruction, text in
+                            try await candidate.complete(instruction: instruction, text: text)
+                        },
+                        close: {}
+                    )
+                } catch {
+                    localFailure = error
+                }
             }
         }
-        #endif
-        // A model server on this Mac keeps the notes on the device; cloud providers never run.
-        if let config = AIClient.providerOnThisMac {
-            return LiveNotesBackend(
-                name: "\(config.model) auf diesem Mac",
-                characterLimit: MeetingController.localModelCharacterLimit,
-                complete: { instruction, text in
-                    try await AIClient.complete(instruction: instruction, text: text, config: config)
-                },
-                close: {}
-            )
-        }
+        try Task.checkCancellation()
         guard TextRewriter.isLocalAvailable else {
             throw localFailure ?? TextRewriter.RewriteError.noModel
         }
