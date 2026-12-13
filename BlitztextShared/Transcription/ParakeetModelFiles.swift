@@ -45,12 +45,17 @@ struct ParakeetModelFiles {
         return nil
     }
 
-    /// A staged download cut short after the model folders were made. FluidAudio only checks
-    /// the folders, counts it as there and downloads nothing, so it has to start over. Cut
-    /// short earlier, FluidAudio downloads what is missing.
+    /// A staged download that has to start over. Since FluidAudio 0.18 `modelsExist` checks
+    /// the content of the bundles it needs and the vocabulary, so a download cut short inside
+    /// a bundle counts as missing and FluidAudio resumes it without `force`; that is the usual
+    /// case and gives false here. True only when FluidAudio counts the folder as complete but
+    /// `CompiledModelCheck` does not (a stray `.partial`, an incomplete extra bundle): without
+    /// `force` FluidAudio would download nothing and `installStagedUltra` refuse every time.
     var stagedUltraIsCutShort: Bool {
-        AsrModels.modelsExist(at: stagedUltraDirectory, version: .ultra)
-            && !CompiledModelCheck.isComplete(stagedUltraDirectory)
+        CompiledModelCheck.isCutShort(
+            stagedUltraDirectory,
+            reportedComplete: AsrModels.modelsExist(at: stagedUltraDirectory, version: .ultra)
+        )
     }
 
     /// Moves a complete staged Ultra into place in one step, replacing a half one.
