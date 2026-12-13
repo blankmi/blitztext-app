@@ -35,7 +35,9 @@ final class HotkeyService {
     private var localMonitor: Any?
     private var keyMonitor: Any?
     private var localKeyMonitor: Any?
-    private var activeCombo: WorkflowType?  // Which fn combo is currently held
+    /// The held fn chord, and which mode each chord starts.
+    private var fnTracker = FnChordTracker()
+    private var fnChords: [FnChord: WorkflowType] = [:]
     private var activeCustomCombo: WorkflowType?  // Which custom shortcut is currently held
     private let carbonRegistrar = CarbonHotkeyRegistrar()
     private var customHotkeys: [WorkflowType: KeyCombo] = [:]
@@ -47,9 +49,6 @@ final class HotkeyService {
     /// Whether a dictation is recording or being processed. Only then does Escape get taken
     /// from the frontmost app.
     var isWorkflowRunning: (() -> Bool)?
-    /// Escape ended a dictation while its keys were still held: ignore the keys until fn is
-    /// let go, so releasing one of three keys does not start a new dictation.
-    private var ignoresHeldKeys = false
     /// Workflows whose custom shortcut macOS refused to register (e.g. already taken).
     private(set) var failedCustomHotkeys: Set<WorkflowType> = []
 
@@ -118,6 +117,12 @@ final class HotkeyService {
         carbonRegistrar.unregisterAll()
     }
 
+    // MARK: - fn Chords
+
+    func updateFnChords(_ chords: [FnChord: WorkflowType]) {
+        fnChords = chords
+    }
+
     // MARK: - Custom Shortcuts
 
     func updateCustomHotkeys(_ hotkeys: [WorkflowType: KeyCombo]) {
@@ -151,11 +156,11 @@ final class HotkeyService {
             // A missed key-up (e.g. while a password field had secure input) can leave an
             // fn combo marked as held and would block every shortcut. fn is not down, so
             // that combo is over.
-            if let stale = activeCombo, !NSEvent.modifierFlags.contains(.function) {
-                activeCombo = nil
+            if fnTracker.active != nil, !NSEvent.modifierFlags.contains(.function),
+               let stale = fnTracker.endStale() {
                 onHotkeyEvent?(.up(stale))
             }
-            guard activeCustomCombo == nil, activeCombo == nil else { return }
+            guard activeCustomCombo == nil, fnTracker.active == nil else { return }
             activeCustomCombo = type
             onHotkeyEvent?(.down(type))
         } else if activeCustomCombo == type {
@@ -164,47 +169,30 @@ final class HotkeyService {
         }
     }
 
-    /// The built-in fn shortcuts. A mode with its own working shortcut does not
-    /// listen to its fn combo any more: the own shortcut replaces it.
-    private static let fnCombos: [(flags: NSEvent.ModifierFlags, type: WorkflowType)] = [
-        ([.function, .shift, .control], .localTapTalk),
-        ([.function, .shift], .tapTalk),
-        ([.function, .control], .textImprover),
-        ([.function, .option], .dampfAblassen),
-        ([.function, .command], .emojiText),
-    ]
-
-    private func isReplacedByCustomShortcut(_ type: WorkflowType) -> Bool {
-        customHotkeys[type] != nil && !failedCustomHotkeys.contains(type)
+    /// Modes whose own shortcut works do not listen to their fn chord any more: the own
+    /// shortcut replaces it.
+    private var replacedByCustomShortcut: Set<WorkflowType> {
+        Set(customHotkeys.keys).subtracting(failedCustomHotkeys)
     }
 
     private func handleFlags(_ event: NSEvent) {
-        let flags = ShortcutModifiers.normalized(event.modifierFlags)
-        if ignoresHeldKeys {
-            guard !flags.contains(.function) else { return }
-            ignoresHeldKeys = false
-        }
-
-        if let match = Self.fnCombos.first(where: { $0.flags == flags }) {
-            if activeCombo == nil, !customHotkeysSuspended, !isReplacedByCustomShortcut(match.type) {
-                activeCombo = match.type
-                onHotkeyEvent?(.down(match.type))
-            }
-            return
-        }
-
-        // Keys released -- fire up event
-        if let combo = activeCombo {
-            activeCombo = nil
-            onHotkeyEvent?(.up(combo))
+        let event = fnTracker.handle(
+            ShortcutModifiers.normalized(event.modifierFlags),
+            chords: fnChords,
+            blocked: replacedByCustomShortcut,
+            suspended: customHotkeysSuspended
+        )
+        switch event {
+        case .down(let type): onHotkeyEvent?(.down(type))
+        case .up(let type): onHotkeyEvent?(.up(type))
+        case nil: break
         }
     }
 
     private func handleEscape() {
         // Releasing the keys after Escape must neither stop again nor start anew.
-        ignoresHeldKeys = activeCombo != nil
+        fnTracker.escape()
         activeCustomCombo = nil
-        activeCombo = nil
         onHotkeyEvent?(.escape)
     }
 

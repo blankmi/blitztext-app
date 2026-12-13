@@ -63,8 +63,11 @@ struct AppSettings: Codable {
     /// Macs that already had a model when the setup assistant arrived were marked as set up.
     var hasMigratedToSetupAssistant: Bool = false
     /// Optional shortcuts per workflow (keyed by `WorkflowType.rawValue`) for non-Apple keyboards.
-    /// The only shortcut an own mode can have.
+    /// A working one replaces the mode's fn chord.
     var customHotkeys: [String: KeyCombo] = [:]
+    /// fn chords the user gave to another mode or to none (`FnChordAssignments`). Chords
+    /// without an entry start their default mode.
+    var fnChordModes: [String: String] = [:]
     var restoreClipboardAfterPaste: Bool = true
     var correctCustomTermsEnabled: Bool = true
     var removeFillerWordsEnabled: Bool = true
@@ -116,6 +119,7 @@ struct AppSettings: Codable {
         case hasCheckedParakeetDefault
         case hasMigratedToSetupAssistant
         case customHotkeys
+        case fnChordModes
         case restoreClipboardAfterPaste
         case correctCustomTermsEnabled
         case removeFillerWordsEnabled
@@ -150,6 +154,7 @@ struct AppSettings: Codable {
         hasCheckedParakeetDefault = try container.decodeIfPresent(Bool.self, forKey: .hasCheckedParakeetDefault) ?? false
         hasMigratedToSetupAssistant = try container.decodeIfPresent(Bool.self, forKey: .hasMigratedToSetupAssistant) ?? false
         customHotkeys = (try? container.decodeIfPresent([String: KeyCombo].self, forKey: .customHotkeys)) ?? [:]
+        fnChordModes = (try? container.decodeIfPresent([String: String].self, forKey: .fnChordModes)) ?? [:]
         restoreClipboardAfterPaste = try container.decodeIfPresent(Bool.self, forKey: .restoreClipboardAfterPaste) ?? true
         correctCustomTermsEnabled = try container.decodeIfPresent(Bool.self, forKey: .correctCustomTermsEnabled) ?? true
         removeFillerWordsEnabled = try container.decodeIfPresent(Bool.self, forKey: .removeFillerWordsEnabled) ?? true
@@ -177,6 +182,20 @@ struct AppSettings: Codable {
         CustomModeLinks.resolvedHotkeys(customHotkeys, modes: customModes)
     }
 
+    /// Which mode each fn chord starts; deleted own modes are left out.
+    var resolvedFnChords: [FnChord: WorkflowType] {
+        FnChordAssignments.resolved(fnChordModes, modes: customModes)
+    }
+
+    func fnChord(for type: WorkflowType) -> FnChord? {
+        FnChordAssignments.chord(for: type, fnChordModes, modes: customModes)
+    }
+
+    /// Gives `chord` to `type` (nil: no fn chord); see `FnChordAssignments.assign`.
+    mutating func assignFnChord(_ chord: FnChord?, to type: WorkflowType) {
+        FnChordAssignments.assign(chord, to: type, overrides: &fnChordModes)
+    }
+
     func customMode(id: String) -> CustomMode? {
         customModes.first { $0.id == id }
     }
@@ -192,6 +211,7 @@ struct AppSettings: Codable {
         customHotkeys = hotkeys
         appModeRules = appRules
         websiteModeRules = websiteRules
+        FnChordAssignments.removeOrphans(&fnChordModes, modes: customModes)
     }
 
     /// Tidies shortcuts and rules of own modes that no longer exist.
@@ -203,6 +223,7 @@ struct AppSettings: Codable {
         customHotkeys = hotkeys
         appModeRules = appRules
         websiteModeRules = websiteRules
+        FnChordAssignments.removeOrphans(&fnChordModes, modes: customModes)
     }
 }
 

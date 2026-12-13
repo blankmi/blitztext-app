@@ -281,6 +281,7 @@ struct SetupAssistantView: View {
     /// "fn + Shift halten und sprechen" or "... drücken ...", as on the main page.
     private var shortcutHint: String {
         let hotkey = appState.hotkeyLabel(for: .tapTalk)
+        guard !hotkey.isEmpty else { return "Blitztext im Men\u{00FC} starten und sprechen" }
         return appState.appSettings.hotkeyMode == .hold
             ? "\(hotkey) halten und sprechen"
             : "\(hotkey) dr\u{00FC}cken, sprechen, nochmal dr\u{00FC}cken"

@@ -642,24 +642,9 @@ struct CustomizeSettingsView: View {
             SettingsSection(title: "Tastenk\u{00FC}rzel") {
 
                 VStack(spacing: 6) {
-                    ForEach(appState.menuModes) { type in
+                    ForEach(appState.shortcutModes) { type in
                         HStack(spacing: 6) {
-                            let replaced = appState.appSettings.customHotkey(for: type) != nil
-                                && !appState.hotkeyService.failedCustomHotkeys.contains(type)
-                            if type.isBuiltIn {
-                                Text(type.hotkeyLabel)
-                                    .font(.system(size: 10.5, design: .monospaced))
-                                    .strikethrough(replaced)
-                                    .foregroundStyle(replaced ? .tertiary : .secondary)
-                                    .frame(width: 92, alignment: .leading)
-                                    .help(replaced ? "Ersetzt durch dein eigenes K\u{00FC}rzel" : "Standard-K\u{00FC}rzel, nur auf Apple-Tastaturen")
-                            } else {
-                                Text("kein fn")
-                                    .font(.system(size: 10.5, design: .monospaced))
-                                    .foregroundStyle(.tertiary)
-                                    .frame(width: 92, alignment: .leading)
-                                    .help("Eigene Modi starten nur mit einem eigenen K\u{00FC}rzel.")
-                            }
+                            FnChordPicker(appState: appState, type: type)
                             Text(appState.displayName(for: type))
                                 .font(.ui(11.5, .medium))
                                 .lineLimit(1)
@@ -669,7 +654,7 @@ struct CustomizeSettingsView: View {
                     }
                 }
 
-                Text("Eigenes K\u{00FC}rzel rechts festlegen, z.\u{202F}B. \u{2303}\u{2325}D oder F13. Es ersetzt das fn-K\u{00FC}rzel dieses Modus. N\u{00F6}tig f\u{00FC}r externe Tastaturen, dort funktioniert fn nicht. \u{2303}Space und \u{2303}\u{2325}Space belegt macOS f\u{00FC}r die Eingabequelle.")
+                Text("Links das fn-K\u{00FC}rzel: Jedes kann jeden Modus starten, auch einen eigenen, oder keinen. Rechts ein eigenes K\u{00FC}rzel, z.\u{202F}B. \u{2303}\u{2325}D oder F13. Es ersetzt das fn-K\u{00FC}rzel und ist f\u{00FC}r externe Tastaturen n\u{00F6}tig, dort geht fn nicht. \u{2303}Space und \u{2303}\u{2325}Space belegt macOS f\u{00FC}r die Eingabequelle.")
                     .font(.ui(12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1220,6 +1205,77 @@ struct PromptEditor: View {
                         .allowsHitTesting(false)
                 }
             }
+    }
+}
+
+// MARK: - fn Chord Picker
+
+/// Which fn chord starts a mode, or none. Choosing a chord another mode holds moves it here;
+/// each entry names its current mode, so that is visible before choosing.
+struct FnChordPicker: View {
+    @Bindable var appState: AppState
+    let type: WorkflowType
+
+    private var chord: FnChord? {
+        appState.appSettings.fnChord(for: type)
+    }
+
+    /// A working own shortcut replaces the chord; it then does not fire.
+    private var replaced: Bool {
+        chord != nil && appState.workingCustomHotkey(for: type) != nil
+    }
+
+    var body: some View {
+        Menu {
+            Button {
+                appState.appSettings.assignFnChord(nil, to: type)
+            } label: {
+                if chord == nil {
+                    Label("Kein fn-K\u{00FC}rzel", systemImage: "checkmark")
+                } else {
+                    Text("Kein fn-K\u{00FC}rzel")
+                }
+            }
+            Divider()
+            ForEach(FnChord.allCases) { option in
+                Button {
+                    appState.appSettings.assignFnChord(option, to: type)
+                } label: {
+                    if option == chord {
+                        Label(option.label, systemImage: "checkmark")
+                    } else {
+                        Text(entryTitle(option))
+                    }
+                }
+            }
+        } label: {
+            Text(chord?.label ?? "kein fn")
+                .font(.system(size: 10.5, design: .monospaced))
+                .strikethrough(replaced)
+                .foregroundStyle(chord == nil || replaced ? .tertiary : .secondary)
+                .lineLimit(1)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .frame(width: 128, alignment: .leading)
+        .help(helpText)
+    }
+
+    /// "fn + Cmd · Emoji" when another mode holds the chord now.
+    private func entryTitle(_ option: FnChord) -> String {
+        guard let owner = appState.appSettings.resolvedFnChords[option] else { return option.label }
+        return "\(option.label) \u{00B7} \(appState.displayName(for: owner))"
+    }
+
+    private var helpText: String {
+        if replaced {
+            return "Ersetzt durch dein eigenes K\u{00FC}rzel. Ohne es startet \(chord?.label ?? "") diesen Modus."
+        }
+        if chord == nil {
+            return "Kein fn-K\u{00FC}rzel. Klicken, um eins zu w\u{00E4}hlen."
+        }
+        return "fn-K\u{00FC}rzel, nur auf Apple-Tastaturen. Klicken, um es zu \u{00E4}ndern oder zu entfernen."
     }
 }
 

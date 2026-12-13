@@ -80,7 +80,10 @@ struct CustomModesSection: View {
     private func row(_ mode: CustomMode) -> some View {
         let type = WorkflowType.custom(mode.id)
         let isExpanded = expandedID == mode.id
-        let shortcut = appState.appSettings.customHotkey(for: type)?.displayLabel
+        // The working shortcut, compact (⌃⌥D) for an own one, as written for an fn chord.
+        let shortcut = appState.workingCustomHotkey(for: type)
+            .map { $0.displayLabel.replacingOccurrences(of: " + ", with: "") }
+            ?? appState.appSettings.fnChord(for: type)?.label
 
         return Button {
             withAnimation(.easeOut(duration: 0.15)) {
@@ -101,7 +104,7 @@ struct CustomModesSection: View {
                 }
                 Spacer(minLength: 6)
                 if let shortcut {
-                    Text(shortcut.replacingOccurrences(of: " + ", with: ""))
+                    Text(shortcut)
                         .font(.system(size: 10.5, design: .rounded))
                         .foregroundStyle(.secondary)
                 }
@@ -197,7 +200,7 @@ private struct CustomModeEditor: View {
 
             field("Kürzel") {
                 HStack(spacing: 8) {
-                    Text("Ohne eigenes Kürzel startet der Modus über das Menü oder „Modus je App“.")
+                    Text("Ein fn-Kürzel gibst du dem Modus unter Diktat › Tastenkürzel. Ohne Kürzel startet er über das Menü oder „Modus je App“.")
                         .font(.ui(11))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
