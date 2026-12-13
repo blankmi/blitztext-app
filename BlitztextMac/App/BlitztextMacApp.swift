@@ -20,11 +20,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var popover: NSPopover!
     private var settingsWindow: NSWindow?
     private let menuBarStatusController = MenuBarStatusController()
-    let appState = AppState()
+    let appState: AppState
     private lazy var recordingIndicator = RecordingIndicatorController(appState: appState)
     /// Files opened before launch finished (e.g. "Open With" on a closed app).
     private var pendingAudioFile: URL?
     private var didFinishLaunching = false
+
+    override init() {
+        // Fork: Vor AppState, denn AppState startet schon beim Anlegen Aufgaben, die FluidAudio
+        // nutzen (Vorwaermen, Parakeet-Upgrade). Der Pin ist ein ungeschuetzter globaler Wert
+        // in FluidAudio und muss stehen, bevor jemand nebenlaeufig darauf zugreift.
+        CohereTranscriber.pinModelRevision()
+        appState = AppState()
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG

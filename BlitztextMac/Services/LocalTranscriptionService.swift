@@ -36,6 +36,9 @@ struct LocalTranscriptionModel: Identifiable, Hashable {
         if modelName == ParakeetTranscriber.modelName {
             return ParakeetTranscriber.displayName
         }
+        if modelName == CohereTranscriber.modelName {
+            return CohereTranscriber.displayName
+        }
         if modelName.contains("small") {
             return "Whisper Small"
         }
@@ -59,31 +62,8 @@ struct LocalTranscriptionModel: Identifiable, Hashable {
     }
 }
 
-/// Relative speed and accuracy (0...1) to compare local models at a glance, derived from
-/// published benchmarks (October 2026), not measured by Blitztext.
-///
-/// Accuracy: `1 - WER / 25` with the German FLEURS word error rate, so 25 % WER is an empty
-/// bar. Parakeet Ultra 4.9 % and v3 5.8 % (Blitztext's run of FluidAudio's FLEURS benchmark,
-/// 350 German samples on Apple M5; FluidAudio publishes 5.9 % for v3); Whisper
-/// large-v3-turbo 5.8 % (OpenAI, whisper discussion #2363) plus about 1 point for the
-/// 4-bit compression (Argmax, German Common Voice 17: 12.26 % to 13.21 %); Whisper small
-/// 10.2 % (Whisper paper, table 13; no figure for the compressed file).
-///
-/// Speed: `log10(x) / log10(200)` with x times real time on an M4 Pro, so 1x is an empty
-/// bar and 200x a full one. Parakeet v3 155.6x (FluidAudio, LibriSpeech test-clean), Ultra
-/// about 11 % slower in the same run as above, so about 140x; WhisperKit
-/// 27.3x small, 15.8x turbo_632MB, 10.5x 626MB (Argmax whisperkit-benchmarks). Logarithmic,
-/// because a dictation of a few seconds feels instant at 100x and still quick at 10x.
-///
-/// Both Whisper large entries are OpenAI's large-v3-turbo (v20240930) with the same 4-bit
-/// weights; the `_turbo` file adds Argmax's streaming optimizations and runs about 1.5x faster.
-struct LocalModelRating: Equatable {
-    let speed: Double
-    let accuracy: Double
-    let sizeLabel: String
-    /// Which languages the model handles; all of them detect the language themselves.
-    var languages = "Erkennt die Sprache selbst, rund 100 Sprachen."
-
+/// Published figures behind the bars: see `LocalModelRating`.
+extension LocalModelRating {
     static func rating(for modelName: String) -> LocalModelRating? {
         if modelName == ParakeetTranscriber.modelName {
             let legacy = ParakeetTranscriber.usesLegacyModel
@@ -93,6 +73,9 @@ struct LocalModelRating: Equatable {
                 sizeLabel: legacy ? "~460 MB" : "~630 MB",
                 languages: "Erkennt die Sprache selbst: Deutsch, Englisch und 23 weitere europäische Sprachen."
             )
+        }
+        if modelName == CohereTranscriber.modelName {
+            return CohereModel.rating
         }
         if modelName.contains("large-v3-v20240930_turbo") {
             return LocalModelRating(speed: 0.52, accuracy: 0.73, sizeLabel: "632 MB")
@@ -189,9 +172,14 @@ actor LocalTranscriptionService {
         return turboModelNames.first(where: { isModelInstalled($0) }) ?? preferredTurboModelName
     }
 
+    /// Fork: Cohere Transcribe 2 Nano gibt es wie Whisper nur auf Apple Silicon.
     static func supportedModelNames(selected: String) -> [String] {
         guard whisperIsSupported else { return [ParakeetTranscriber.modelName] }
-        return [ParakeetTranscriber.modelName, recommendedFastModelName, turboModelName(selected: selected)]
+        var names = [ParakeetTranscriber.modelName, recommendedFastModelName, turboModelName(selected: selected)]
+        if CohereModel.isSupported {
+            names.insert(CohereTranscriber.modelName, at: 1)
+        }
+        return names
     }
     static let modelPageURL = URL(
         string: "https://huggingface.co/argmaxinc/whisperkit-coreml/tree/main/openai_whisper-large-v3-v20240930_626MB"
@@ -207,6 +195,8 @@ actor LocalTranscriptionService {
         switch normalizedModelName(modelName) {
         case ParakeetTranscriber.modelName:
             return ParakeetTranscriber.modelPageURL
+        case CohereTranscriber.modelName:
+            return CohereTranscriber.modelPageURL
         case recommendedFastModelName:
             return recommendedFastModelPageURL
         case fastModelName:
@@ -231,12 +221,19 @@ actor LocalTranscriptionService {
         if normalizedModelName(modelName) == ParakeetTranscriber.modelName {
             return ParakeetTranscriber.modelsDirectoryURL
         }
+        if normalizedModelName(modelName) == CohereTranscriber.modelName {
+            return CohereTranscriber.modelsDirectoryURL
+        }
         return AppSupportPaths.whisperKitModelsDirectoryURL.appendingPathComponent(normalizedModelName(modelName), isDirectory: true)
     }
 
     static func isModelInstalled(_ modelName: String) -> Bool {
         if normalizedModelName(modelName) == ParakeetTranscriber.modelName {
             return ParakeetTranscriber.isInstalled
+        }
+        // Fork: Auf Intel falsch, damit eine gespeicherte Auswahl auf ein erlaubtes Modell faellt.
+        if normalizedModelName(modelName) == CohereTranscriber.modelName {
+            return CohereTranscriber.isInstalled
         }
         return isUsableModel(at: modelURL(named: modelName))
     }
@@ -258,8 +255,12 @@ actor LocalTranscriptionService {
         let parakeet = ParakeetTranscriber.isInstalled
             ? [LocalTranscriptionModel(id: ParakeetTranscriber.modelName, url: ParakeetTranscriber.modelsDirectoryURL)]
             : []
+        // Fork: Nie auf Intel (`CohereTranscriber.isInstalled`), auch nicht als Fallback.
+        let cohere = CohereTranscriber.isInstalled
+            ? [LocalTranscriptionModel(id: CohereTranscriber.modelName, url: CohereTranscriber.modelsDirectoryURL)]
+            : []
 
-        return parakeet + urls
+        return parakeet + cohere + urls
             .filter { isUsableModel(at: $0) }
             .map { LocalTranscriptionModel(id: $0.lastPathComponent, url: $0) }
             .sorted { lhs, rhs in
@@ -314,9 +315,15 @@ actor LocalTranscriptionService {
     }
 
     func prepare(modelName: String) async throws {
-        if Self.resolvedModelName(modelName) == ParakeetTranscriber.modelName {
+        switch Self.resolvedModelName(modelName) {
+        case ParakeetTranscriber.modelName:
             try await ParakeetTranscriber.shared.prepare()
             return
+        case CohereTranscriber.modelName:
+            try await CohereTranscriber.shared.prepare()
+            return
+        default:
+            break
         }
         _ = try await pipeline(modelName: modelName)
     }
@@ -332,6 +339,16 @@ actor LocalTranscriptionService {
                 throw LocalTranscriptionError.downloadedModelInvalid(normalizedName)
             }
             return ParakeetTranscriber.modelsDirectoryURL
+        }
+        if normalizedName == CohereTranscriber.modelName {
+            guard CohereModel.isSupported else {
+                throw LocalTranscriptionError.modelMissing(CohereTranscriber.modelsDirectoryURL)
+            }
+            try await CohereTranscriber.shared.download(progressHandler: progressHandler)
+            guard CohereTranscriber.isInstalled else {
+                throw LocalTranscriptionError.downloadedModelInvalid(normalizedName)
+            }
+            return CohereTranscriber.modelsDirectoryURL
         }
         let destinationURL = Self.modelURL(named: normalizedName)
 
@@ -388,7 +405,8 @@ actor LocalTranscriptionService {
     ///   recording (`UnfinishedRecordings`), always reach the model.
     /// - Parameter language: The language setting. A code such as "de" goes to Parakeet as a
     ///   hint; `TranscriptionSettings.automaticLanguage` sends none, and the model decides per
-    ///   dictation.
+    ///   dictation. Fork: Cohere bekommt den Code, wenn es die Sprache kennt, sonst erkennt
+    ///   es selbst (`CohereModel.languageCode(for:)`).
     func transcribe(audioURL: URL, language: String, modelName: String, requireSpeech: Bool = true) async throws -> String {
         // Every model invents text on a recording without speech, so none of them runs on an
         // accidental shortcut. Longer dictations always reach the model, as on iOS: they may
@@ -403,9 +421,22 @@ actor LocalTranscriptionService {
         let audioURL = padded ?? audioURL
 
         let text: String
-        if Self.resolvedModelName(modelName) == ParakeetTranscriber.modelName {
+        let resolvedModelName = Self.resolvedModelName(modelName)
+        if resolvedModelName == ParakeetTranscriber.modelName {
             let raw = try await ParakeetTranscriber.shared.transcribe(audioURL: audioURL, language: resolvedLanguage)
             text = HallucinationFilter.removingTrailingCredits(raw)
+        } else if resolvedModelName == CohereTranscriber.modelName {
+            // Fork: `WhisperDictation.run` braucht WhisperKit, der Transcriber wendet
+            // denselben `HallucinationFilter`-Schritt selbst an.
+            guard let cohereText = try await CohereTranscriber.shared.transcribe(
+                audioURL: audioURL,
+                language: resolvedLanguage,
+                requireSpeech: requireSpeech
+            ) else {
+                // Auf einem Husten oder Klick erfunden, wie bei Whisper: keine Sprache.
+                throw LocalTranscriptionError.noSpeech
+            }
+            text = cohereText
         } else {
             let pipeline = try await pipeline(modelName: modelName)
             switch try await WhisperDictation.run(pipeline, audioPath: audioURL.path) {
@@ -430,6 +461,9 @@ actor LocalTranscriptionService {
         let resolvedModelName = Self.resolvedModelName(modelName)
         if resolvedModelName == ParakeetTranscriber.modelName {
             return await ParakeetTranscriber.shared.isReady
+        }
+        if resolvedModelName == CohereTranscriber.modelName {
+            return await CohereTranscriber.shared.isReady
         }
         return whisperKit != nil && loadedModelName == resolvedModelName
     }

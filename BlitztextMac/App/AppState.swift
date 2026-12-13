@@ -915,6 +915,7 @@ final class AppState {
 
     /// Intel Macs only get Parakeet (Whisper crashes there, issue #30), so a Whisper choice
     /// from an earlier version moves to Parakeet; the setup assistant offers the download.
+    /// Fork: Gilt ebenso fuer Cohere, das auf Intel nicht getestet ist.
     private func replaceWhisperOnIntel() {
         guard !LocalTranscriptionService.whisperIsSupported,
               appSettings.selectedLocalTranscriptionModelName != ParakeetTranscriber.modelName else { return }

@@ -804,6 +804,14 @@ struct CustomizeSettingsView: View {
                     ModelRatingPanel(rating: rating, modelName: appState.selectedLocalModelName)
                 }
 
+                if appState.selectedLocalModelName == CohereTranscriber.modelName,
+                   let note = CohereModel.fallbackNote(for: appState.transcriptionSettings.language) {
+                    Text(note)
+                        .font(.ui(12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 if let progress = appState.localModelDownloadProgress {
                     VStack(alignment: .leading, spacing: 4) {
                         ProgressView(value: progress)

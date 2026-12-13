@@ -6,6 +6,14 @@ All speech recognition in Blitztext runs on your Mac. The app does not bundle a 
 
 **Parakeet Ultra** via [FluidAudio](https://github.com/FluidInference/FluidAudio), on Apple silicon: very fast, 25 European languages, detects the language. Moondream's post-training of NVIDIA Parakeet TDT 0.6B v3 with fewer errors (German FLEURS: 4.9 instead of 5.8 % WER in our run of FluidAudio's benchmark). Weights under CC BY 4.0 ([model page](https://huggingface.co/moondream/parakeet-ultra)). Macs with Parakeet v3 from an earlier version switch to Ultra in the background.
 
+## Cohere Transcribe 2 Nano
+
+[Cohere Transcribe 2.0 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere Labs via FluidAudio's Cohere pipeline (beta in FluidAudio), Apple silicon only, about 585 MB ([Core ML build by FluidInference](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml), `q8/`: INT8 encoder, FP16 decoder, plus the word timestamp files FluidAudio downloads with them, pinned to one revision of the repository). 14 languages: English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Greek, Arabic, Japanese, Chinese, Vietnamese and Korean. With "Automatisch erkennen", or when the chosen language is not one of the 14, the model detects the language itself; the settings then say so. Weights under the Apache License 2.0.
+
+- Used for dictations and audio files. Meetings and live notes stay on Parakeet, whose word timestamps the speaker assignment is built and tested on; the app loads Cohere for text only.
+- The app downloads into `~/Library/Application Support/Blitztext/models/cohere/download/` first and moves the folder into place (`cohere/cohere-transcribe-2.0-nano/q8/`) once every file is complete and comes from the pinned revision. After a pin change in a later version, the old copy no longer counts as installed: reinstall Cohere to use it again. An interrupted download continues on the next try.
+- In our run of FluidAudio's German FLEURS benchmark (the same 350 samples, Apple M5 Max) Nano and Parakeet Ultra have a similar mean word error rate: 4.81 against 4.88 % WER, a difference within the noise. Nano makes more character errors (1.86 against 1.34 % CER), mostly in names and in words written together or apart. Ultra is about 2.7 times faster (226x against 84x real time, a rough figure: the two benchmarks time slightly different steps). The time to text for short dictations has not been measured yet.
+
 ## Whisper Models
 
 WhisperKit Core ML models (about 100 languages, language detection), installed from the app or manually into `~/Library/Application Support/Blitztext/models/whisperkit/`:

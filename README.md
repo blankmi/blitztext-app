@@ -53,7 +53,7 @@ Hold a shortcut, speak, let go. Blitztext turns your speech into text and pastes
 
 1. **Hold** a shortcut, for example `fn + Shift`.
 2. **Speak** in any language your model knows. A small lilac pill at the bottom of the screen shows that Blitztext is listening.
-3. **Let go.** Blitztext transcribes on your Mac with Parakeet or Whisper.
+3. **Let go.** Blitztext transcribes on your Mac with Parakeet, Cohere Transcribe or Whisper.
 4. **Done.** The text appears at your cursor, fitted to the text around it. Your clipboard is restored afterwards.
 
 ## Modes
@@ -69,7 +69,7 @@ Keyboards without `fn`: set your own shortcut per mode in the settings.
 
 ## Features
 
-- **Local speech recognition:** Parakeet Ultra (fast, 25 European languages) or OpenAI Whisper via WhisperKit (about 100 languages). Both detect the spoken language; with "Automatisch erkennen" Parakeet does so for every dictation. On Intel Macs Parakeet runs on the processor; Whisper is not offered there.
+- **Local speech recognition:** Parakeet Ultra (fast, 25 European languages), Cohere Transcribe 2 Nano (14 languages including German and English, about 585 MB) or OpenAI Whisper via WhisperKit (about 100 languages). All detect the spoken language; with "Automatisch erkennen" Parakeet and Cohere do so for every dictation, and Cohere also detects when the chosen language is not one of its 14. Meetings always use Parakeet, which provides the word timestamps for speakers. On Intel Macs Parakeet runs on the processor; Whisper and Cohere are not offered there.
 - **Local writing modes:** Blitztext+, $%&! and :) run with Apple Intelligence on your Mac (macOS 26). Create your own modes too, with a name, symbol, colour and instruction, for example a concept, a reply or a translation, each with its own shortcut. Optionally bring your own model provider: OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter, or a local server such as Ollama or LM Studio.
 - **Fits where you type:** spaces and capitals follow the text around your cursor, also mid-sentence. Password fields are never read.
 - **Mode per app or website:** Gmail always Blitztext+, Slack with emojis, everything else word for word.
@@ -116,7 +116,7 @@ The app is in German for now.
 ## Privacy
 
 ```text
-Speech recognition:  your Mac (Parakeet or Whisper, Core ML / Neural Engine)
+Speech recognition:  your Mac (Parakeet, Cohere or Whisper, Core ML / Neural Engine)
 Writing modes:       your Mac (Apple Intelligence)
                      or, if you add one, your own model provider with your own API key
 Meetings:            your Mac (transcript, speakers, live notes, summary with
@@ -186,6 +186,7 @@ Independent projects built on the Blitztext idea. They are not maintained or rev
 ## Acknowledgments
 
 - **[FluidAudio](https://github.com/FluidInference/FluidAudio)**, **Moondream** and **NVIDIA** for Parakeet Ultra on Core ML
+- **Cohere Labs** for Cohere Transcribe 2 Nano (Apache 2.0) and **FluidInference** for its Core ML build
 - **[WhisperKit](https://github.com/argmaxinc/argmax-oss-swift)** by Argmax and **OpenAI** for Whisper
 - **[Sparkle](https://sparkle-project.org)** for updates
 - **Google** for Gemma 4 and **[MLX](https://github.com/ml-explore/mlx-swift)** for running it on the Mac
