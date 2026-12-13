@@ -27,7 +27,7 @@ struct AppModeRulesSection: View {
     private var introText: String {
         let hotkey = appState.hotkeyLabel(for: .tapTalk)
         guard !hotkey.isEmpty else {
-            return "Die Regeln wirken nur auf das Blitztext-K\u{00FC}rzel, und Blitztext hat gerade keins. Gib ihm unter Tastenk\u{00FC}rzel ein fn- oder eigenes K\u{00FC}rzel, dann nutzt es je App oder Website automatisch einen anderen Modus, zum Beispiel Blitztext+ in Gmail."
+            return "Die Regeln wirken nur auf das Blitztext-K\u{00FC}rzel, und Blitztext hat gerade keins. \u{00D6}ffne oben unter \u{201E}Modi und K\u{00FC}rzel\u{201C} den Modus \u{201E}Blitztext\u{201C} und weise ihm ein K\u{00FC}rzel zu, dann nutzt es je App oder Website automatisch einen anderen Modus, zum Beispiel Blitztext+ in Gmail."
         }
         return "Das Blitztext-K\u{00FC}rzel (\(hotkey)) kann je App oder Website automatisch einen anderen Modus nutzen, zum Beispiel Blitztext+ in Gmail. \u{00DC}berall sonst bleibt es wortgenau, und die \u{00FC}brigen K\u{00FC}rzel bleiben wie sie sind."
     }

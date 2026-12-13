@@ -1,14 +1,15 @@
 import AppKit
 import SwiftUI
 
-/// "Eigene Modi": own writing modes with name, symbol, colour, an instruction for the
-/// language model and an optional shortcut, like the modes of the iOS app.
-struct CustomModesSection: View {
+/// "Modi": every mode in one list, the built-in ones first, then the user's own. A row opens
+/// in place to the mode's settings and shortcuts, one at a time.
+struct ModesSection: View {
     @Bindable var appState: AppState
+    /// `WorkflowType.rawValue` of the open row.
     @State private var expandedID: String?
 
     #if DEBUG
-    /// Mode the snapshot renderer shows open; nil in normal use.
+    /// Row (`WorkflowType.rawValue`) the snapshot renderer shows open; nil in normal use.
     static var debugExpandedID: String?
     #endif
 
@@ -21,28 +22,22 @@ struct CustomModesSection: View {
     }
 
     var body: some View {
-        SettingsSection(title: "Eigene Modi") {
-            Text("Deine eigenen Modi mit einer Anweisung für das KI-Modell, etwa eine E-Mail oder Stichpunkte. Sie stehen im Menü neben den anderen Modi und lassen sich unter „Modus je App“ wählen.")
+        SettingsSection(title: "Modi und K\u{00FC}rzel") {
+            Text("Ein Klick auf einen Modus zeigt seine Einstellungen und Kürzel. Eigene Modi bekommen eine Anweisung für das KI-Modell, etwa eine E-Mail oder Stichpunkte. Sie stehen im Menü neben den anderen Modi und lassen sich unter „Modus je App“ wählen.")
                 .font(.ui(12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            ForEach(modes) { mode in
-                VStack(alignment: .leading, spacing: 12) {
-                    row(mode)
-                    if expandedID == mode.id {
-                        CustomModeEditor(appState: appState, modeID: mode.id) {
-                            expandedID = nil
-                        }
-                    }
+            ForEach(WorkflowType.builtIn) { type in
+                item(type) {
+                    BuiltInModeEditor(appState: appState, type: type)
                 }
-                // The same inset open or closed, so a row does not jump when it opens.
-                .padding(.horizontal, 8)
-                .padding(.vertical, expandedID == mode.id ? 8 : 0)
-                .background {
-                    if expandedID == mode.id {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(BlitztextTheme.subtleStroke, lineWidth: 1)
+            }
+
+            ForEach(modes) { mode in
+                item(.custom(mode.id)) {
+                    CustomModeEditor(appState: appState, modeID: mode.id) {
+                        expandedID = nil
                     }
                 }
             }
@@ -77,9 +72,29 @@ struct CustomModesSection: View {
         }
     }
 
-    private func row(_ mode: CustomMode) -> some View {
-        let type = WorkflowType.custom(mode.id)
-        let isExpanded = expandedID == mode.id
+    /// The row and, when open, its editor below it, framed together.
+    private func item<Editor: View>(_ type: WorkflowType, @ViewBuilder editor: () -> Editor) -> some View {
+        let isExpanded = expandedID == type.rawValue
+        return VStack(alignment: .leading, spacing: 12) {
+            row(type, isExpanded: isExpanded)
+            if isExpanded {
+                editor()
+            }
+        }
+        // The same inset open or closed, so a row does not jump when it opens.
+        .padding(.horizontal, 8)
+        .padding(.vertical, isExpanded ? 8 : 0)
+        .background {
+            if isExpanded {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(BlitztextTheme.subtleStroke, lineWidth: 1)
+            }
+        }
+    }
+
+    private func row(_ type: WorkflowType, isExpanded: Bool) -> some View {
+        let mode = type.customModeID.flatMap { id in modes.first { $0.id == id } }
+        let name = appState.displayName(for: type)
         // The working shortcut, compact (⌃⌥D) for an own one, as written for an fn chord.
         let shortcut = appState.workingCustomHotkey(for: type)
             .map { $0.displayLabel.replacingOccurrences(of: " + ", with: "") }
@@ -87,16 +102,20 @@ struct CustomModesSection: View {
 
         return Button {
             withAnimation(.easeOut(duration: 0.15)) {
-                expandedID = isExpanded ? nil : mode.id
+                expandedID = isExpanded ? nil : type.rawValue
             }
         } label: {
             HStack(spacing: 10) {
-                ModeIcon(icon: mode.icon, tint: mode.colorChoice.source.primary, size: 28)
+                if let mode {
+                    ModeIcon(icon: mode.icon, tint: mode.colorChoice.source.primary, size: 28)
+                } else {
+                    ModeIcon(type: type, size: 28)
+                }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(WorkflowType.customName(mode))
+                    Text(name)
                         .font(.ui(12.5, .semibold))
                         .lineLimit(1)
-                    Text(Self.summary(of: mode))
+                    Text(mode.map(Self.summary(of:)) ?? type.subtitle)
                         .font(.ui(11))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -116,7 +135,7 @@ struct CustomModesSection: View {
         }
         .buttonStyle(.plain)
         .help(isExpanded ? "Zuklappen" : "Bearbeiten")
-        .accessibilityLabel("\(WorkflowType.customName(mode)) bearbeiten")
+        .accessibilityLabel("\(name) bearbeiten")
     }
 
     /// The start of the instruction, so modes are easy to tell apart.
@@ -131,8 +150,167 @@ struct CustomModesSection: View {
     private func add(_ mode: CustomMode) {
         let id = appState.addCustomMode(mode)
         withAnimation(.easeOut(duration: 0.15)) {
-            expandedID = id.customModeID
+            expandedID = id.rawValue
         }
+    }
+}
+
+/// A labelled block inside an open mode.
+private struct ModeField<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.ui(12))
+                .foregroundStyle(.secondary)
+            content
+        }
+    }
+}
+
+/// The settings of a built-in mode. Instructions are shown directly, not behind a disclosure.
+private struct BuiltInModeEditor: View {
+    @Bindable var appState: AppState
+    let type: WorkflowType
+
+    private var dampfPromptIsCustom: Bool {
+        appState.dampfAblassenSettings.systemPrompt != ModePrompts.dampfAblassenDefault
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            switch type {
+            case .textImprover:
+                ModeField(title: "Schreibstil") {
+                    SegmentedToggle(
+                        options: TextImprovementSettings.TextTone.allCases,
+                        selection: $appState.textImprovementSettings.tone,
+                        label: { $0.displayName }
+                    )
+                }
+                ModeField(title: "Kontext") {
+                    TextField("z.B. \"E-Mails im Bereich Unternehmensberatung\"", text: $appState.textImprovementSettings.context)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.ui(12))
+                }
+                ModeField(title: "Eigene Anweisung") {
+                    PromptEditor(
+                        text: $appState.textImprovementSettings.systemPrompt,
+                        placeholder: "z.B. \"Schreibe prägnant und ohne Füllwörter.\"",
+                        height: 64
+                    )
+                }
+            case .dampfAblassen:
+                ModeField(title: dampfPromptIsCustom ? "Anweisung (angepasst)" : "Anweisung (Standard)") {
+                    PromptEditor(
+                        text: $appState.dampfAblassenSettings.systemPrompt,
+                        placeholder: "z.B. \"Formuliere den Text sachlich und freundlich um.\"",
+                        height: 110
+                    )
+                    if dampfPromptIsCustom {
+                        Button("Standard wiederherstellen") {
+                            appState.dampfAblassenSettings.systemPrompt = ModePrompts.dampfAblassenDefault
+                        }
+                        .buttonStyle(SubtleButtonStyle())
+                    }
+                }
+            case .emojiText:
+                ModeField(title: "Emoji-Dichte") {
+                    SegmentedToggle(
+                        options: EmojiTextSettings.EmojiDensity.allCases,
+                        selection: $appState.emojiTextSettings.emojiDensity,
+                        label: { $0.displayName }
+                    )
+                }
+            case .tapTalk, .localTapTalk, .custom:
+                EmptyView()
+            }
+
+            ModeShortcutField(appState: appState, type: type)
+        }
+    }
+}
+
+/// fn chord and own shortcut of one mode, each with a visible way to remove it.
+struct ModeShortcutField: View {
+    @Bindable var appState: AppState
+    let type: WorkflowType
+
+    private var chord: FnChord? {
+        appState.appSettings.fnChord(for: type)
+    }
+
+    private var chordBinding: Binding<FnChord?> {
+        Binding(
+            get: { chord },
+            set: { appState.appSettings.assignFnChord($0, to: type) }
+        )
+    }
+
+    var body: some View {
+        ModeField(title: "Kürzel") {
+            HStack(spacing: 8) {
+                Text("fn-Kürzel")
+                    .font(.ui(11.5))
+                    .frame(width: 86, alignment: .leading)
+                Picker("fn-Kürzel", selection: chordBinding) {
+                    Text("Kein fn-Kürzel").tag(FnChord?.none)
+                    Divider()
+                    ForEach(FnChord.allCases) { option in
+                        Text(entryTitle(option)).tag(Optional(option))
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+                .help("fn-Kürzel gehen nur auf Apple-Tastaturen. Ein Kürzel, das ein anderer Modus hat, wechselt hierher.")
+                if chord != nil {
+                    Button {
+                        appState.appSettings.assignFnChord(nil, to: type)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.ui(10.5))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(SubtleButtonStyle())
+                    .help("fn-Kürzel entfernen")
+                    .accessibilityLabel("fn-Kürzel entfernen")
+                }
+                Spacer(minLength: 0)
+            }
+
+            HStack(spacing: 8) {
+                Text("Eigenes")
+                    .font(.ui(11.5))
+                    .frame(width: 86, alignment: .leading)
+                HotkeyRecorderButton(appState: appState, type: type)
+                Spacer(minLength: 0)
+            }
+
+            Text(note)
+                .font(.ui(11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// "fn + Cmd · Emoji" when another mode holds the chord now.
+    private func entryTitle(_ option: FnChord) -> String {
+        guard let owner = appState.appSettings.resolvedFnChords[option], owner != type else { return option.label }
+        return "\(option.label) · \(appState.displayName(for: owner))"
+    }
+
+    private var note: String {
+        // Only a registered own shortcut replaces the chord; a refused one leaves fn active.
+        if let chord, appState.workingCustomHotkey(for: type) != nil {
+            return "Dein eigenes Kürzel ersetzt \(chord.label). Entfernst du es, startet \(chord.label) den Modus wieder."
+        }
+        if chord == nil && appState.workingCustomHotkey(for: type) == nil {
+            return "Diesem Modus ist kein aktives Kürzel zugewiesen. Für externe Tastaturen ein eigenes Kürzel aufnehmen, z.\u{202F}B. ⌃⌥D oder F13, dort geht fn nicht."
+        }
+        return "Für externe Tastaturen ein eigenes Kürzel aufnehmen, z.\u{202F}B. ⌃⌥D oder F13, dort geht fn nicht. ⌃Space und ⌃⌥Space belegt macOS für die Eingabequelle."
     }
 }
 
@@ -155,13 +333,13 @@ private struct CustomModeEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            field("Name") {
+            ModeField(title: "Name") {
                 TextField("z. B. Als E-Mail", text: mode.name)
                     .textFieldStyle(.roundedBorder)
                     .font(.ui(12))
             }
 
-            field("Symbol") {
+            ModeField(title: "Symbol") {
                 LazyVGrid(columns: Self.symbolColumns, spacing: 6) {
                     ForEach(CustomMode.symbols, id: \.self) { symbol in
                         symbolButton(symbol)
@@ -169,7 +347,7 @@ private struct CustomModeEditor: View {
                 }
             }
 
-            field("Farbe") {
+            ModeField(title: "Farbe") {
                 HStack(spacing: 10) {
                     ForEach(CustomModeColor.allCases) { color in
                         colorButton(color)
@@ -180,7 +358,7 @@ private struct CustomModeEditor: View {
                 }
             }
 
-            field("Anweisung") {
+            ModeField(title: "Anweisung") {
                 PromptEditor(
                     text: mode.prompt,
                     placeholder: "z. B. „Formuliere den Text als kurze, freundliche Antwort an einen Kunden.“",
@@ -198,16 +376,7 @@ private struct CustomModeEditor: View {
                 }
             }
 
-            field("Kürzel") {
-                HStack(spacing: 8) {
-                    Text("Ein fn-Kürzel gibst du dem Modus unter Diktat › Tastenkürzel. Ohne Kürzel startet er über das Menü oder „Modus je App“.")
-                        .font(.ui(11))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 6)
-                    HotkeyRecorderButton(appState: appState, type: type)
-                }
-            }
+            ModeShortcutField(appState: appState, type: type)
 
             Button(role: .destructive) {
                 confirmDelete()
@@ -217,15 +386,6 @@ private struct CustomModeEditor: View {
                     .foregroundStyle(BlitztextTheme.danger)
             }
             .buttonStyle(SubtleButtonStyle())
-        }
-    }
-
-    private func field<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.ui(12))
-                .foregroundStyle(.secondary)
-            content()
         }
     }
 

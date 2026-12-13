@@ -570,8 +570,6 @@ struct CustomizeSettingsView: View {
     @State private var newTerm = ""
     @State private var newSpoken = ""
     @State private var newWritten = ""
-    @State private var showsImproverPrompt = false
-    @State private var showsDampfPrompt = false
 
     private var installedLocalModels: [LocalTranscriptionModel] {
         LocalTranscriptionService.installedModels()
@@ -641,23 +639,15 @@ struct CustomizeSettingsView: View {
             // MARK: Tastenkuerzel
             SettingsSection(title: "Tastenk\u{00FC}rzel") {
 
-                VStack(spacing: 6) {
-                    ForEach(appState.shortcutModes) { type in
-                        HStack(spacing: 6) {
-                            FnChordPicker(appState: appState, type: type)
-                            Text(appState.displayName(for: type))
-                                .font(.ui(11.5, .medium))
-                                .lineLimit(1)
-                            Spacer(minLength: 4)
-                            HotkeyRecorderButton(appState: appState, type: type)
-                        }
-                    }
+                HStack(spacing: 8) {
+                    Text("Welches K\u{00FC}rzel welchen Modus startet, legst du je Modus unter Modi fest.")
+                        .font(.ui(12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Button("Zu Modi") { appState.settingsPane = .workflows }
+                        .buttonStyle(.subtle)
                 }
-
-                Text("Links das fn-K\u{00FC}rzel: Jedes kann jeden Modus starten, auch einen eigenen, oder keinen. Rechts ein eigenes K\u{00FC}rzel, z.\u{202F}B. \u{2303}\u{2325}D oder F13. Es ersetzt das fn-K\u{00FC}rzel und ist f\u{00FC}r externe Tastaturen n\u{00F6}tig, dort geht fn nicht. \u{2303}Space und \u{2303}\u{2325}Space belegt macOS f\u{00FC}r die Eingabequelle.")
-                    .font(.ui(12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
 
                 // Mode picker
                 VStack(alignment: .leading, spacing: 8) {
@@ -910,90 +900,7 @@ struct CustomizeSettingsView: View {
             }
 
             if pane == .workflows {
-            // MARK: Blitztext+
-            SettingsSection(title: appState.displayName(for: .textImprover)) {
-                ModeSummary(appState: appState, type: .textImprover)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Schreibstil")
-                        .font(.ui(12))
-                        .foregroundStyle(.secondary)
-
-                    SegmentedToggle(
-                        options: TextImprovementSettings.TextTone.allCases,
-                        selection: $appState.textImprovementSettings.tone,
-                        label: { $0.displayName }
-                    )
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Kontext")
-                        .font(.ui(12))
-                        .foregroundStyle(.secondary)
-
-                    TextField("z.B. \"E-Mails im Bereich Unternehmensberatung\"", text: $appState.textImprovementSettings.context)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.ui(12))
-                }
-
-                DisclosureGroup(isExpanded: $showsImproverPrompt) {
-                    PromptEditor(
-                        text: $appState.textImprovementSettings.systemPrompt,
-                        placeholder: "z.B. \"Schreibe pr\u{00E4}gnant und ohne F\u{00FC}llw\u{00F6}rter.\"",
-                        height: 64
-                    )
-                    .padding(.top, 6)
-                } label: {
-                    Text(appState.textImprovementSettings.systemPrompt.isEmpty ? "Eigene Anweisung" : "Eigene Anweisung (aktiv)")
-                        .font(.ui(12))
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            // MARK: Blitztext $%&!
-            SettingsSection(title: appState.displayName(for: .dampfAblassen)) {
-                ModeSummary(appState: appState, type: .dampfAblassen)
-
-                DisclosureGroup(isExpanded: $showsDampfPrompt) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        PromptEditor(
-                            text: $appState.dampfAblassenSettings.systemPrompt,
-                            placeholder: "z.B. \"Formuliere den Text sachlich und freundlich um.\"",
-                            height: 110
-                        )
-                        if dampfPromptIsCustom {
-                            Button("Standard wiederherstellen") {
-                                appState.dampfAblassenSettings.systemPrompt = ModePrompts.dampfAblassenDefault
-                            }
-                            .buttonStyle(SubtleButtonStyle())
-                        }
-                    }
-                    .padding(.top, 6)
-                } label: {
-                    Text(dampfPromptIsCustom ? "Anweisung (angepasst)" : "Anweisung (Standard)")
-                        .font(.ui(12))
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            // MARK: Blitztext :)
-            SettingsSection(title: appState.displayName(for: .emojiText)) {
-                ModeSummary(appState: appState, type: .emojiText)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Emoji-Dichte")
-                        .font(.ui(12))
-                        .foregroundStyle(.secondary)
-
-                    SegmentedToggle(
-                        options: EmojiTextSettings.EmojiDensity.allCases,
-                        selection: $appState.emojiTextSettings.emojiDensity,
-                        label: { $0.displayName }
-                    )
-                }
-            }
-
-            CustomModesSection(appState: appState)
+            ModesSection(appState: appState)
 
             // Fork: Vault-Inbox, siehe VaultInboxSection.swift
             VaultInboxSection(appState: appState)
@@ -1129,10 +1036,6 @@ struct CustomizeSettingsView: View {
         }
     }
 
-    private var dampfPromptIsCustom: Bool {
-        appState.dampfAblassenSettings.systemPrompt != ModePrompts.dampfAblassenDefault
-    }
-
     private var canAddReplacement: Bool {
         !newSpoken.trimmingCharacters(in: .whitespaces).isEmpty && !newWritten.trimmingCharacters(in: .whitespaces).isEmpty
     }
@@ -1161,26 +1064,6 @@ struct CustomizeSettingsView: View {
     }
 }
 
-// MARK: - Mode settings helpers
-
-/// What a mode does and which shortcut starts it, at the top of its settings.
-private struct ModeSummary: View {
-    @Bindable var appState: AppState
-    let type: WorkflowType
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(type.subtitle)
-                .font(.ui(12))
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 6)
-            Text(appState.hotkeyLabel(for: type))
-                .font(.system(size: 10.5, design: .monospaced))
-                .foregroundStyle(.tertiary)
-        }
-    }
-}
-
 /// Multi-line instruction field with a placeholder.
 struct PromptEditor: View {
     @Binding var text: String
@@ -1205,77 +1088,6 @@ struct PromptEditor: View {
                         .allowsHitTesting(false)
                 }
             }
-    }
-}
-
-// MARK: - fn Chord Picker
-
-/// Which fn chord starts a mode, or none. Choosing a chord another mode holds moves it here;
-/// each entry names its current mode, so that is visible before choosing.
-struct FnChordPicker: View {
-    @Bindable var appState: AppState
-    let type: WorkflowType
-
-    private var chord: FnChord? {
-        appState.appSettings.fnChord(for: type)
-    }
-
-    /// A working own shortcut replaces the chord; it then does not fire.
-    private var replaced: Bool {
-        chord != nil && appState.workingCustomHotkey(for: type) != nil
-    }
-
-    var body: some View {
-        Menu {
-            Button {
-                appState.appSettings.assignFnChord(nil, to: type)
-            } label: {
-                if chord == nil {
-                    Label("Kein fn-K\u{00FC}rzel", systemImage: "checkmark")
-                } else {
-                    Text("Kein fn-K\u{00FC}rzel")
-                }
-            }
-            Divider()
-            ForEach(FnChord.allCases) { option in
-                Button {
-                    appState.appSettings.assignFnChord(option, to: type)
-                } label: {
-                    if option == chord {
-                        Label(option.label, systemImage: "checkmark")
-                    } else {
-                        Text(entryTitle(option))
-                    }
-                }
-            }
-        } label: {
-            Text(chord?.label ?? "kein fn")
-                .font(.system(size: 10.5, design: .monospaced))
-                .strikethrough(replaced)
-                .foregroundStyle(chord == nil || replaced ? .tertiary : .secondary)
-                .lineLimit(1)
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .frame(width: 128, alignment: .leading)
-        .help(helpText)
-    }
-
-    /// "fn + Cmd · Emoji" when another mode holds the chord now.
-    private func entryTitle(_ option: FnChord) -> String {
-        guard let owner = appState.appSettings.resolvedFnChords[option] else { return option.label }
-        return "\(option.label) \u{00B7} \(appState.displayName(for: owner))"
-    }
-
-    private var helpText: String {
-        if replaced {
-            return "Ersetzt durch dein eigenes K\u{00FC}rzel. Ohne es startet \(chord?.label ?? "") diesen Modus."
-        }
-        if chord == nil {
-            return "Kein fn-K\u{00FC}rzel. Klicken, um eins zu w\u{00E4}hlen."
-        }
-        return "fn-K\u{00FC}rzel, nur auf Apple-Tastaturen. Klicken, um es zu \u{00E4}ndern oder zu entfernen."
     }
 }
 
@@ -1346,7 +1158,7 @@ struct HotkeyRecorderButton: View {
         if let combo {
             return combo.displayLabel.replacingOccurrences(of: " + ", with: "")
         }
-        return "Eigenes"
+        return "Aufnehmen"
     }
 
     private var helpText: String {
