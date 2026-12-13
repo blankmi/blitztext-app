@@ -115,6 +115,8 @@ final class AudioFileController {
         copied = false
         phase = .working("\(appState.displayName(for: newMode)) wird formuliert ...")
         let engine = appState.appSettings.rewriteEngine
+        // An own mode's model holds here too: a mode kept on this Mac never goes to the provider.
+        let choice = appState.modelChoice(for: newMode)
         let source = transcript
         // Own modes write new text; the built-in ones only edit what was said.
         let purpose: TextRewriter.Purpose
@@ -122,7 +124,7 @@ final class AudioFileController {
 
         task = Task {
             do {
-                let rewritten = try await TextRewriter.rewrite(source, instruction: instruction, engine: engine, purpose: purpose)
+                let rewritten = try await TextRewriter.rewrite(source, instruction: instruction, engine: engine, purpose: purpose, choice: choice)
                 let cleaned = TranscriptionQualityService.cleanedTranscript(rewritten)
                 if Task.isCancelled { return }
                 finish(cleaned, mode: newMode, appState: appState)

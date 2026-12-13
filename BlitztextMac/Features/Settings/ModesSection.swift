@@ -368,10 +368,39 @@ private struct CustomModeEditor: View {
                     .font(.ui(11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if let engineNote {
-                    Text(engineNote.text)
+            }
+
+            if mode.wrappedValue.hasInstruction {
+                ModeField(title: "KI-Modell") {
+                    Picker("", selection: mode.model) {
+                        ForEach(modelOptions, id: \.self) { option in
+                            Text(modelLabel(option)).tag(option)
+                        }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    let note = engineNote
+                    Text(note.text)
                         .font(.ui(11))
-                        .foregroundStyle(engineNote.isProblem ? BlitztextTheme.danger : .secondary)
+                        .foregroundStyle(note.isProblem ? BlitztextTheme.danger : .secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .task(id: serverIdentity) {
+                    await LocalServerSettings.shared.refreshModels()
+                }
+
+                ModeField(title: "Text am Cursor") {
+                    Picker("", selection: mode.seesFieldContext) {
+                        Text(appState.appSettings.aiSeesFieldContext ? "Standard (Ein)" : "Standard (Aus)").tag(Bool?.none)
+                        Text("Ein").tag(Bool?.some(true))
+                        Text("Aus").tag(Bool?.some(false))
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    Text("Ein: Die Anweisung bekommt den Text rund um den Cursor als Kontext, etwa die Mail, auf die du antwortest. Aus, wenn der Modus nur das Gesprochene verarbeiten soll. Standard folgt der Einstellung unter Modelle.")
+                        .font(.ui(11))
+                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -439,16 +468,56 @@ private struct CustomModeEditor: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    /// Where the instruction runs, as in "KI-Modi" under Allgemein.
-    private var engineNote: (text: String, isProblem: Bool)? {
-        guard mode.wrappedValue.hasInstruction else { return nil }
-        guard appState.canRewrite else {
-            return ("Braucht Apple Intelligence oder einen API-Key unter Allgemein. Bis dahin lässt sich der Modus nicht starten.", true)
+    /// Where the instruction runs, from the mode's own choice and the route it resolves to.
+    private var engineNote: (text: String, isProblem: Bool) {
+        ModeAI.note(
+            choice: mode.wrappedValue.model,
+            route: appState.aiRoute(for: type),
+            seesFieldContext: appState.seesFieldContext(type)
+        )
+    }
+
+    private var serverIdentity: String {
+        LocalServerSettings.shared.config.map { "\($0.kind.rawValue):\($0.port)" } ?? "none"
+    }
+
+    /// Standard, Apple Intelligence, the models of the server set up under Modelle and the
+    /// provider. The saved choice always stays listed, also when the server does not answer.
+    private var modelOptions: [ModeModel?] {
+        var options: [ModeModel?] = [nil, .appleIntelligence]
+        if LocalServerSettings.shared.config != nil {
+            options += LocalServerSettings.shared.modelNames.map { ModeModel?.some(.localServer(model: $0)) }
         }
-        if let provider = appState.providerInUse {
-            return ("Läuft über deinen Modell-Anbieter (\(provider)).", false)
+        if appState.aiProvider != nil {
+            options.append(.provider)
         }
-        return ("Läuft mit Apple Intelligence auf diesem Mac. Der Text verlässt den Mac nicht.", false)
+        let saved = mode.wrappedValue.model
+        if let saved, !options.contains(saved) {
+            options.append(saved)
+        }
+        return options
+    }
+
+    private func modelLabel(_ option: ModeModel?) -> String {
+        let server = LocalServerSettings.shared.config
+        guard let option else {
+            return "Standard (\(Self.shortName(of: appState.aiRoute)))"
+        }
+        let label = ModeAI.pickerLabel(option, server: server, provider: appState.aiProvider)
+        if case .localServer(let model) = option,
+           server == nil || (LocalServerSettings.shared.models != .searching && !LocalServerSettings.shared.modelNames.contains(model)) {
+            return "\(label) (nicht gefunden)"
+        }
+        return label
+    }
+
+    private static func shortName(of route: TextRewriter.Route) -> String {
+        switch route {
+        case .onDevice: return "Apple Intelligence"
+        case .localServer(let server): return server.model.isEmpty ? "\(server.kind.displayName), kein Modell" : server.modelDescription
+        case .provider(let config): return config.provider.displayName
+        case .none: return "nicht eingerichtet"
+        }
     }
 
     private func confirmDelete() {

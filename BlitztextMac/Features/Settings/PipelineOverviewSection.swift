@@ -17,9 +17,9 @@ struct PipelineOverviewSection: View {
             )
             row(
                 step: "2",
-                title: "KI-Modi (Blitztext+, $%&!, :))",
+                title: "KI-Modi, Standard (Blitztext+, $%&!, :))",
                 model: aiModel,
-                detail: aiDetail,
+                detail: appState.someModeHasOwnModel ? aiDetail + " Eigene Modi k\u{00F6}nnen davon abweichen, siehe Modi." : aiDetail,
                 ready: aiReady
             )
         }

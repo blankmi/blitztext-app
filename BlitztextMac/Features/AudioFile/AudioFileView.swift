@@ -93,9 +93,10 @@ struct AudioFileView: View {
         return "\(seconds / 60):\(String(format: "%02d", seconds % 60)) min"
     }
 
-    /// The AI modes, including own modes with an instruction.
+    /// The AI modes that can run now, including own modes with an instruction and their
+    /// own model.
     private var rewriteModes: [WorkflowType] {
-        appState.menuModes.filter { appState.needsLanguageModel($0) }
+        appState.menuModes.filter { appState.needsLanguageModel($0) && appState.canRewrite($0) }
     }
 
     private var result: some View {
@@ -130,7 +131,7 @@ struct AudioFileView: View {
                 }
                 .buttonStyle(.glassAction)
 
-                if appState.canRewrite {
+                if !rewriteModes.isEmpty {
                     Menu {
                         ForEach(rewriteModes.filter { $0 != controller.mode }, id: \.self) { mode in
                             Button(appState.displayName(for: mode)) {

@@ -118,7 +118,8 @@ final class CustomModeWorkflow: Workflow {
                     context: fieldContext(),
                     language: PromptLanguage.of(processedRawText)
                 ),
-                engine: rewriteEngine
+                engine: rewriteEngine,
+                choice: mode.model
             )
         } catch {
             throw AIStepFailed.wrapping(error, transcript: processedRawText)

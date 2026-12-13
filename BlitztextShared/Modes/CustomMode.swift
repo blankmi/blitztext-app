@@ -14,6 +14,12 @@ struct CustomMode: Codable, Identifiable, Equatable {
     /// Mac lets the user choose it; a nil value is left out of the JSON, so modes stored by
     /// earlier builds keep their shape.
     var color: String?
+    /// Which model runs the instruction; nil follows the setting "KI-Modi" (Standard).
+    /// Left out of the JSON when nil, like `color`.
+    var model: ModeModel?
+    /// Whether the instruction gets the text around the cursor; nil follows the setting
+    /// "KI-Modi sehen den Text am Cursor" (Standard).
+    var seesFieldContext: Bool?
 
     static func new(
         name: String = "",
@@ -42,6 +48,17 @@ struct CustomMode: Codable, Identifiable, Equatable {
         "text.append", "briefcase.fill", "person.2.fill", "checklist", "quote.bubble.fill",
         "doc.text.fill", "lightbulb.fill",
     ]
+}
+
+/// The model an own mode picks for its instruction instead of the setting "KI-Modi".
+/// An explicit choice never falls back to another model (`TextRewriter.route`).
+enum ModeModel: Codable, Equatable, Hashable {
+    case appleIntelligence
+    /// This model on the server set up under Modelle (Ollama or LM Studio), whether or not
+    /// the AI modes use that server by default.
+    case localServer(model: String)
+    /// The model provider connected with an API key.
+    case provider
 }
 
 /// The three accent families of the Blackboat tokens (`BlackboatColor.Source`), by name.

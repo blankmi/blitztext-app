@@ -51,13 +51,17 @@ enum TextRewriter {
         case noConsent(String)
         /// A built-in mode got back something that is no edit of the transcript.
         case notEdited(String)
+        /// The model an own mode picked is not set up; nothing else is asked instead.
+        case choiceUnavailable(ModeModel)
 
         var errorDescription: String? {
             switch self {
             case .noModel:
-                return "Für diesen Modus braucht Blitztext Apple Intelligence oder einen API-Key in den Einstellungen."
+                return "Für diesen Modus braucht Blitztext Apple Intelligence, einen lokalen Modell-Server oder einen API-Key in den Einstellungen."
             case .onDevice(let message), .noConsent(let message), .notEdited(let message):
                 return message
+            case .choiceUnavailable(let choice):
+                return TextRewriter.unavailableMessage(for: choice)
             }
         }
     }
@@ -84,6 +88,23 @@ enum TextRewriter {
 
     static var isLocalAvailable: Bool { localAvailability == .available }
 
+    /// Why a mode's own model cannot run, naming that model. No other model steps in.
+    static func unavailableMessage(for choice: ModeModel) -> String {
+        switch choice {
+        case .appleIntelligence:
+            if case .unavailable(let reason) = localAvailability {
+                return "Dieser Modus nutzt Apple Intelligence. \(reason)"
+            }
+            return "Dieser Modus nutzt Apple Intelligence, das gerade nicht verfügbar ist."
+        case .localServer(let model):
+            return model.isEmpty
+                ? "Dieser Modus nutzt den lokalen Modell-Server, aber kein Modell. Im Modus ein Modell wählen."
+                : "Dieser Modus nutzt \(model) auf dem lokalen Modell-Server, unter Modelle ist aber kein Server eingerichtet."
+        case .provider:
+            return "Dieser Modus nutzt den Modell-Anbieter, unter Modelle ist aber keiner mit API-Key eingerichtet."
+        }
+    }
+
     /// Where the next rewrite goes. Decided from the settings alone, never from whether a
     /// server answers: a stopped local server must not hand the text to the provider.
     enum Route: Equatable {
@@ -96,12 +117,45 @@ enum TextRewriter {
     }
 
     static func route(engine: Engine) -> Route {
+        route(engine: engine, choice: nil)
+    }
+
+    /// - Parameter choice: An own mode's model (`CustomMode.model`); nil follows `engine`.
+    static func route(engine: Engine, choice: ModeModel?) -> Route {
         route(
             engine: engine,
-            localServer: LocalServerStore.forAIModes,
+            choice: choice,
+            configuredServer: LocalServerStore.config,
             appleAvailable: isLocalAvailable,
             provider: AIProviderStore.isConfigured ? AIProviderStore.config : nil
         )
+    }
+
+    /// An explicit choice goes there or nowhere (`.none`): never to another model, so a mode
+    /// pinned to this Mac never reaches a provider.
+    /// - Parameter configuredServer: The server set up under Modelle, whether or not the AI
+    ///   modes use it by default (`runsAIModes`); a mode that picks it needs only the server.
+    static func route(
+        engine: Engine,
+        choice: ModeModel?,
+        configuredServer: LocalServerConfig?,
+        appleAvailable: Bool,
+        provider: AIProviderConfig?
+    ) -> Route {
+        switch choice {
+        case nil:
+            let defaultServer = configuredServer?.runsAIModes == true ? configuredServer : nil
+            return route(engine: engine, localServer: defaultServer, appleAvailable: appleAvailable, provider: provider)
+        case .appleIntelligence:
+            return appleAvailable ? .onDevice : .none
+        case .localServer(let model):
+            // The mode's model on the configured server; the saved server stays as it is.
+            guard var server = configuredServer, !model.isEmpty else { return .none }
+            server.model = model
+            return .localServer(server)
+        case .provider:
+            return provider.map { .provider($0) } ?? .none
+        }
     }
 
     /// - Parameter provider: The provider when it is ready (key, consent).
@@ -114,14 +168,14 @@ enum TextRewriter {
     }
 
     /// Whether any model can run the AI step with this engine setting.
-    static func canRewrite(engine: Engine) -> Bool {
-        route(engine: engine) != .none
+    static func canRewrite(engine: Engine, choice: ModeModel? = nil) -> Bool {
+        route(engine: engine, choice: choice) != .none
     }
 
     /// True when the next rewrite stays on this Mac or device: Apple Intelligence or the
     /// local server (whose first hop is this Mac).
-    static func runsLocally(engine: Engine) -> Bool {
-        switch route(engine: engine) {
+    static func runsLocally(engine: Engine, choice: ModeModel? = nil) -> Bool {
+        switch route(engine: engine, choice: choice) {
         case .onDevice, .localServer: return true
         case .provider, .none: return false
         }
@@ -143,7 +197,8 @@ enum TextRewriter {
         dictationRules: Bool = true,
         deterministic: Bool = false,
         purpose: Purpose = .generate,
-        swissSpelling: Bool = true
+        swissSpelling: Bool = true,
+        choice: ModeModel? = nil
     ) async throws -> String {
         // Rules and frame follow the language of the dictation, like the mode instruction
         // the callers build (`PromptLanguage`): the on-device model drifts towards the
@@ -166,7 +221,7 @@ enum TextRewriter {
         let result: String
         // No silent switch from a local model to a provider: the app promises the text stays
         // on this Mac. A local server that fails throws; the caller keeps the original text.
-        switch route(engine: engine) {
+        switch route(engine: engine, choice: choice) {
         case .onDevice:
             result = try await rewriteLocally(prompt, instruction: instruction, deterministic: deterministic)
         case .localServer(let server):
@@ -174,9 +229,13 @@ enum TextRewriter {
         case .provider(let config):
             result = try await AIClient.complete(instruction: instruction, text: prompt, config: config)
         case .none:
-            if let config = AIProviderStore.config, AIProviderStore.awaitsConsent {
+            // Only where the provider would have been asked: a mode pinned to this Mac says
+            // what is missing on this Mac.
+            if choice == nil || choice == .provider,
+               let config = AIProviderStore.config, AIProviderStore.awaitsConsent {
                 throw RewriteError.noConsent(AIProviderConsent.missingMessage(for: config))
             }
+            if let choice { throw RewriteError.choiceUnavailable(choice) }
             throw RewriteError.noModel
         }
 
