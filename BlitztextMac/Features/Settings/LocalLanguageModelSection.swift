@@ -8,6 +8,10 @@ struct LocalLanguageModelSection: View {
 
     var body: some View {
         SettingsSection(title: "Lokales KI-Modell f\u{00FC}r Meetings", isBeta: true) {
+            MeetingModelPicker()
+
+            Divider().opacity(0.5)
+
             Text("Optional. Fasst Meetings auf diesem Mac genauer zusammen als Apple Intelligence, vor allem lange. Der Text verl\u{00E4}sst den Mac nicht. Das Modell wird einmal heruntergeladen und belegt nur w\u{00E4}hrend der Zusammenfassung Arbeitsspeicher.")
                 .font(.ui(12))
                 .foregroundStyle(.secondary)
@@ -31,7 +35,7 @@ struct LocalLanguageModelSection: View {
         let mac = LocalModelVariant.isAppleSilicon
             ? "Dieser Mac hat \(memoryGB) GB Arbeitsspeicher."
             : "Dieser Mac hat keinen Apple-Chip."
-        return mac + " Ist ein Modell geladen, nutzen Meetings es automatisch. Gemma 4 von Google, Lizenz Apache 2.0."
+        return mac + " Bei Automatisch nutzen Meetings ein geladenes Modell. Gemma 4 von Google, Lizenz Apache 2.0."
     }
 
     private func row(_ variant: LocalModelVariant) -> some View {
@@ -41,7 +45,7 @@ struct LocalLanguageModelSection: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(variant.name)
                     .font(.ui(12.5, .semibold))
-                if store.preferredInstalled == variant {
+                if MeetingModel.shared.candidates().list.first == .builtIn(variant) {
                     badge("Wird genutzt")
                 } else if LocalModelVariant.recommended() == variant, state != .installed {
                     badge("Passt zu diesem Mac")

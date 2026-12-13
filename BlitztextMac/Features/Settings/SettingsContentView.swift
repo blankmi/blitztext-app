@@ -587,16 +587,36 @@ struct CustomizeSettingsView: View {
     }
 
     private var aiEngineStatusText: String {
-        switch TextRewriter.localAvailability {
-        case .available:
-            return appState.appSettings.rewriteEngine == .automatic
-                ? "Apple Intelligence ist bereit. Umformulieren läuft auf diesem Mac."
-                : "Umformulieren läuft über den Modell-Anbieter unten."
-        case .unavailable(let reason):
-            return appState.isAIProviderReady
-                ? "\(reason) Bis dahin übernimmt der Modell-Anbieter unten."
-                : "\(reason) Für die KI-Modi unten einen Modell-Anbieter mit API-Key hinterlegen."
+        let engine = appState.appSettings.rewriteEngine
+        let appleReason: String? = {
+            if case .unavailable(let reason) = TextRewriter.localAvailability { return reason }
+            return nil
+        }()
+        switch appState.aiRoute {
+        case .onDevice:
+            return "Apple Intelligence ist bereit. Umformulieren läuft auf diesem Mac."
+        case .localServer(let server) where !server.isUsable:
+            return "Die KI-Modi sind auf \(server.kind.displayName) gestellt, oben ist aber noch kein Modell gewählt. Bis dahin bleibt der wortgenaue Text, es geht nichts an einen Modell-Anbieter."
+        case .localServer(let server):
+            return "Umformulieren läuft über \(server.modelDescription). Die Texte gehen nur an den Server auf diesem Mac. Antwortet er nicht, bleibt der wortgenaue Text, ohne Wechsel zu einem anderen Modell."
+        case .provider:
+            if engine == .provider || appleReason == nil {
+                return "Umformulieren läuft über den Modell-Anbieter unten."
+            }
+            return "\(appleReason ?? "") Bis dahin übernimmt der Modell-Anbieter unten."
+        case .none:
+            if engine == .provider {
+                return "Für „\(TextRewriter.Engine.provider.displayName)“ unten einen Modell-Anbieter mit API-Key hinterlegen."
+            }
+            return "\(appleReason.map { $0 + " " } ?? "")Für die KI-Modi oben einen lokalen Modell-Server oder unten einen Modell-Anbieter mit API-Key einrichten."
         }
+    }
+
+    private var aiModesOnServerBinding: Binding<Bool> {
+        Binding(
+            get: { LocalServerSettings.shared.config?.runsAIModes ?? false },
+            set: { LocalServerSettings.shared.config?.runsAIModes = $0 }
+        )
     }
 
     var body: some View {
@@ -832,6 +852,8 @@ struct CustomizeSettingsView: View {
                 }
             }
 
+            LocalServerSection()
+
             // MARK: KI-Modi
             SettingsSection(title: "KI-Modi") {
 
@@ -842,6 +864,24 @@ struct CustomizeSettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+
+                // Only under "Gerät zuerst" and with a server and model set up. Apple
+                // Intelligence stays the default: setting up a server for meetings alone
+                // does not move the dictations.
+                if appState.appSettings.rewriteEngine == .automatic,
+                   let server = LocalServerSettings.shared.config, server.isUsable || server.runsAIModes {
+                    HStack(spacing: 8) {
+                        Text("Auf diesem Mac")
+                            .font(.ui(12))
+                            .foregroundStyle(.secondary)
+                        Picker("", selection: aiModesOnServerBinding) {
+                            Text("Apple Intelligence").tag(false)
+                            Text(server.model.isEmpty ? "\(server.kind.displayName), kein Modell gew\u{00E4}hlt" : server.modelDescription).tag(true)
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                }
 
                 Text(aiEngineStatusText)
                     .font(.ui(12))
@@ -861,7 +901,7 @@ struct CustomizeSettingsView: View {
             MacAIProviderSection(appState: appState)
 
             HStack(spacing: 8) {
-                Text("Das lokale KI-Modell f\u{00FC}r Meetings steht unter Meeting.")
+                Text("Welches Modell Meetings zusammenfasst, steht unter Meeting.")
                     .font(.ui(12))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 4)

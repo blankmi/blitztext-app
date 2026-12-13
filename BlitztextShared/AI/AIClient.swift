@@ -42,6 +42,15 @@ enum AIClientError: LocalizedError {
 /// One instruction plus one text in, one text out. Talks directly to the provider,
 /// so the text never passes through a Blitztext server.
 enum AIClient {
+    /// Sends one request and returns body and status. Tests count requests through it, and
+    /// the local server uses one that refuses redirects.
+    typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
+
+    static let sharedSession: Transport = { request in
+        let (data, response) = try await URLSession.shared.data(for: request)
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+
     /// True for a plain-http address that does not point at this Mac. A key sent there would
     /// cross the network in the clear; ATS lets such requests through for local names and IPs.
     static func isInsecureAddress(_ baseURL: String) -> Bool {
@@ -78,7 +87,7 @@ enum AIClient {
         return octets.count == 4 && octets.allSatisfy({ UInt8($0) != nil }) && octets[0] == "127"
     }
 
-    static func complete(instruction: String, text: String, config: AIProviderConfig) async throws -> String {
+    static func complete(instruction: String, text: String, config: AIProviderConfig, transport: @escaping Transport = sharedSession) async throws -> String {
         let key = APIKeyStore.key(for: config.provider)
         if config.provider.requiresAPIKey, key == nil {
             throw AIClientError.missingKey(config.provider)
@@ -92,10 +101,17 @@ enum AIClient {
         }
         switch config.provider.apiStyle {
         case .openAICompatible:
-            return try await openAICompatible(instruction: instruction, text: text, config: config, key: key)
+            return try await openAICompatible(instruction: instruction, text: text, config: config, key: key, transport: transport)
         case .anthropic:
-            return try await anthropic(instruction: instruction, text: text, config: config, key: key ?? "")
+            return try await anthropic(instruction: instruction, text: text, config: config, key: key ?? "", transport: transport)
         }
+    }
+
+    /// A model server on this Mac (`LocalServerClient`): never a key, whatever is stored
+    /// for "Eigene Adresse", and only through the given transport.
+    static func completeOnThisMac(instruction: String, text: String, model: String, baseURL: String, transport: @escaping Transport) async throws -> String {
+        let config = AIProviderConfig(provider: .custom, model: model, baseURL: baseURL)
+        return try await openAICompatible(instruction: instruction, text: text, config: config, key: nil, transport: transport)
     }
 
     /// Sends a tiny request to check address, key and model.
@@ -105,7 +121,7 @@ enum AIClient {
 
     // MARK: - OpenAI-compatible (OpenAI, Gemini, Mistral, OpenRouter, Ollama, ...)
 
-    private static func openAICompatible(instruction: String, text: String, config: AIProviderConfig, key: String?) async throws -> String {
+    private static func openAICompatible(instruction: String, text: String, config: AIProviderConfig, key: String?, transport: Transport = sharedSession) async throws -> String {
         guard let url = URL(string: trimmedBase(config.baseURL) + "/chat/completions") else {
             throw AIClientError.invalidAddress
         }
@@ -135,7 +151,7 @@ enum AIClient {
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
-        let json = try await send(request)
+        let json = try await send(request, transport: transport)
         let choice = (json["choices"] as? [[String: Any]])?.first
         let message = choice?["message"] as? [String: Any]
         // A declined request comes in its own field or as a filter stop, not as the answer.
@@ -160,7 +176,7 @@ enum AIClient {
 
     // MARK: - Anthropic Messages API
 
-    private static func anthropic(instruction: String, text: String, config: AIProviderConfig, key: String) async throws -> String {
+    private static func anthropic(instruction: String, text: String, config: AIProviderConfig, key: String, transport: Transport = sharedSession) async throws -> String {
         guard let url = URL(string: trimmedBase(config.baseURL) + "/messages") else {
             throw AIClientError.invalidAddress
         }
@@ -188,7 +204,7 @@ enum AIClient {
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
-        let json = try await send(request)
+        let json = try await send(request, transport: transport)
         if (json["stop_reason"] as? String) == "refusal" {
             throw AIClientError.refused
         }
@@ -211,9 +227,8 @@ enum AIClient {
          "claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-4-6"].contains { model.hasPrefix($0) }
     }
 
-    private static func send(_ request: URLRequest) async throws -> [String: Any] {
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+    private static func send(_ request: URLRequest, transport: Transport = sharedSession) async throws -> [String: Any] {
+        let (data, status) = try await transport(request)
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         guard (200..<300).contains(status) else {
             throw AIClientError.http(status, errorMessage(in: json))
