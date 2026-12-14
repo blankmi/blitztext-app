@@ -6,10 +6,12 @@ import CoreAudio
 /// permission the tap delivers silence instead of an error, so `peak` tells whether
 /// anything arrived.
 ///
-/// The tap runs inside an aggregate device clocked by an output device. When that device
-/// goes away mid-call (headphones unplugged, Bluetooth gone), sound stops arriving; a
-/// watchdog then moves the tap to the current output and fills the gap with silence, so the
-/// file stays in step with the microphone.
+/// The tap runs inside an aggregate device clocked by an output device. When the Mac's
+/// output changes mid-call (a Bluetooth headset connects after the call started), the tap
+/// follows it at once. When the device goes away without that (headphones unplugged,
+/// Bluetooth gone), sound stops arriving; a watchdog then moves the tap to the current
+/// output. Either way the gap is filled with silence, so the file stays in step with the
+/// microphone.
 ///
 /// Start, stop and the watchdog run on the main thread: creating the aggregate device waits
 /// for a Core Audio notification on the main run loop, so the main thread must not wait for
@@ -41,6 +43,10 @@ final class SystemAudioCapture {
     private var procID: AudioDeviceIOProcID?
     private var watchdog: DispatchSourceTimer?
     private var restartFailed = false
+    /// The device that clocks the tap now.
+    private var outputUID: String?
+    /// Follows the Mac's default output; nil when the caller fixed the device.
+    private var outputListener: AudioObjectPropertyListenerBlock?
 
     // Touched only on `queue`, where Core Audio delivers the sound.
     private var file: AVAudioFile?
@@ -55,7 +61,8 @@ final class SystemAudioCapture {
     private let queue = DispatchQueue(label: "app.blitztext.system-audio")
 
     /// Taps everything the Mac plays except Blitztext itself, or only `processes`.
-    /// `outputUID` is the device that clocks the tap; by default the current output.
+    /// `outputUID` is the device that clocks the tap; by default the current output, which
+    /// the tap then follows when it changes.
     func start(writingTo url: URL, processes: [AudioObjectID] = [], outputUID: String? = nil) throws {
         dispatchPrecondition(condition: .onQueue(.main))
         let description = processes.isEmpty
@@ -83,6 +90,7 @@ final class SystemAudioCapture {
         fillsGap = true
         try startDevice(outputUID: outputUID ?? CoreAudioProperty.defaultOutputUID())
         queue.sync { lastDelivery = Date() }
+        if outputUID == nil { followDefaultOutput() }
 
         let watchdog = DispatchSource.makeTimerSource(queue: .main)
         watchdog.schedule(deadline: .now() + 1, repeating: 1)
@@ -109,6 +117,7 @@ final class SystemAudioCapture {
         dispatchPrecondition(condition: .onQueue(.main))
         watchdog?.cancel()
         watchdog = nil
+        stopFollowingDefaultOutput()
         stopDevice()
         if tapID != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tapID) }
         tapID = AudioObjectID(kAudioObjectUnknown)
@@ -146,6 +155,7 @@ final class SystemAudioCapture {
             self?.deliver(input, format: format)
         }, "Aufnahme vorbereiten")
         try check(AudioDeviceStart(aggregateID, procID), "Aufnahme starten")
+        self.outputUID = outputUID
     }
 
     private func stopDevice() {
@@ -156,6 +166,40 @@ final class SystemAudioCapture {
         }
         procID = nil
         aggregateID = AudioObjectID(kAudioObjectUnknown)
+        outputUID = nil
+    }
+
+    /// A device that stays (the built-in speakers when a headset connects) keeps delivering,
+    /// so the watchdog would never notice; the default output says where the sound goes now.
+    private func followDefaultOutput() {
+        let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            self?.defaultOutputChanged()
+        }
+        var address = CoreAudioProperty.address(kAudioHardwarePropertyDefaultOutputDevice)
+        let status = AudioObjectAddPropertyListenerBlock(
+            AudioObjectID(kAudioObjectSystemObject), &address, .main, listener
+        )
+        guard status == noErr else { return }
+        outputListener = listener
+        // The output may have changed between reading it for the device and listening, e.g.
+        // while macOS held the start for the permission.
+        defaultOutputChanged()
+    }
+
+    private func stopFollowingDefaultOutput() {
+        guard let listener = outputListener else { return }
+        var address = CoreAudioProperty.address(kAudioHardwarePropertyDefaultOutputDevice)
+        AudioObjectRemovePropertyListenerBlock(
+            AudioObjectID(kAudioObjectSystemObject), &address, .main, listener
+        )
+        outputListener = nil
+    }
+
+    private func defaultOutputChanged() {
+        guard tapID != kAudioObjectUnknown,
+              let uid = try? CoreAudioProperty.defaultOutputUID(),
+              uid != outputUID else { return }
+        moveToOutput(uid)
     }
 
     private func tapFormat() throws -> AVAudioFormat {
@@ -172,10 +216,15 @@ final class SystemAudioCapture {
     private func checkDelivery() {
         let silentFor = queue.sync { Date().timeIntervalSince(lastDelivery) }
         guard silentFor > Self.silenceBeforeRestart, tapID != kAudioObjectUnknown else { return }
+        moveToOutput(nil)
+    }
+
+    /// Rebuilds the device on `uid`, or on the current output.
+    private func moveToOutput(_ uid: String?) {
         stopDevice()
         queue.sync { fillsGap = true }
         do {
-            try startDevice(outputUID: CoreAudioProperty.defaultOutputUID())
+            try startDevice(outputUID: uid ?? CoreAudioProperty.defaultOutputUID())
             restartFailed = false
             report(nil)
         } catch {
