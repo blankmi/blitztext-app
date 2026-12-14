@@ -147,11 +147,16 @@ actor CohereTranscriber {
         guard samples.count >= CohereAsrConfig.MelSpec.hopLength else { return [] }
         let models = try await loadedModels()
         let cohereLanguage = CohereModel.languageCode(for: language).flatMap(CohereAsrConfig.Language.init(rawValue:))
+        // Meetings run long and dense: a 35 s sliding window can exceed the per-window token
+        // budget and drop its end (`cappedWindows`). Shorter chunks leave room and prefer
+        // quieter boundaries; without overlap a word in the quietest 100 ms can still be split.
+        // Audio up to 35 s stays one window whatever the chunking.
         let result = try await pipeline.transcribeLong(
             audio: samples,
             models: models,
             language: cohereLanguage,
-            transcriptMode: .verbatim
+            transcriptMode: .verbatim,
+            chunking: .pauseAligned(maxSeconds: Self.meetingChunkSeconds)
         )
         if let error = result.alignmentError {
             cohereLogger.warning("Cohere meeting: word timestamps incomplete: \(error, privacy: .public)")
@@ -163,6 +168,10 @@ actor CohereTranscriber {
             alignmentError: result.alignmentError
         )
     }
+
+    /// Longest chunk for meetings: FluidAudio's default for pause-aligned chunks, also what it
+    /// recommends for dense speech; Nano's 256-slot cache leaves about 250 tokens per chunk.
+    static let meetingChunkSeconds: Float = 20
 
     /// Dieselben geladenen Modelle ohne die Zeitstempel-Koepfe, fuer Diktate und Audiodateien.
     private static func textOnly(_ models: CoherePipeline.LoadedModels) -> CoherePipeline.LoadedModels {
