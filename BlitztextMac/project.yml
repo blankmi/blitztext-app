@@ -123,6 +123,7 @@ targets:
       - path: ../BlitztextShared/Transcription/SpokenEmailAddress.swift
       - path: ../BlitztextShared/Transcription/SpokenTime.swift
       - path: Services/ShortcutModifiers.swift
+      - path: Services/SystemAudioPace.swift
       - path: ../BlitztextShared/AI/InventedDeadlineFilter.swift
       - path: ../BlitztextShared/AI/AIStepFailed.swift
       # Local model server: routing, server answers, request counting.
