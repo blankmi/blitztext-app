@@ -31,6 +31,8 @@ struct MeetingView: View {
     @State private var confirmDelete = false
     /// The meeting a right click in the list wants to delete, until confirmed.
     @State private var deleteCandidate: UUID?
+    /// The failed meeting whose "Löschen" wants to delete it with its recording, until confirmed.
+    @State private var failedDeleteCandidate: UUID?
     @AppStorage("BlitztextMeetingSystemAudio") private var includesSystemAudio = false
     @AppStorage("BlitztextMeetingLiveNotes") private var wantsLiveNotes = true
     @State private var copiedChatNote = false
@@ -448,13 +450,26 @@ struct MeetingView: View {
                 Spacer()
                 if let meetingID, meeting.store.meeting(id: meetingID) != nil {
                     Button(role: .destructive) {
-                        meeting.delete(meetingID)
+                        failedDeleteCandidate = meetingID
                     } label: {
                         Text("L\u{00F6}schen")
                             .lineLimit(1)
                             .fixedSize()
                     }
                     .buttonStyle(.subtle)
+                    // The message above says the recording stays; deleting it takes a second click.
+                    .confirmationDialog(
+                        "Meeting l\u{00F6}schen?",
+                        isPresented: Binding(get: { failedDeleteCandidate != nil }, set: { if !$0 { failedDeleteCandidate = nil } })
+                    ) {
+                        Button("L\u{00F6}schen", role: .destructive) {
+                            if let id = failedDeleteCandidate { meeting.delete(id) }
+                            failedDeleteCandidate = nil
+                        }
+                        Button("Abbrechen", role: .cancel) { failedDeleteCandidate = nil }
+                    } message: {
+                        Text("Die Aufnahme wird gel\u{00F6}scht und l\u{00E4}sst sich danach nicht mehr auswerten.")
+                    }
                 }
             }
         }
