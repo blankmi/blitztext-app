@@ -35,7 +35,8 @@ After a macOS update the first dictation can take a few minutes while macOS prep
 Blitztext+, $%&! and :) need a language model:
 
 - **Apple Intelligence** (macOS 26, turned on in System Settings): runs on your Mac. Nothing to configure.
-- **Your own model provider** (optional): **Settings > Modelle > Modell-Anbieter**, choose a provider, paste your API key, test the connection. Local servers such as Ollama or LM Studio work via "Eigene Adresse".
+- **Your own model provider** (optional): **Settings > Modelle > Modell-Anbieter**, choose a provider, paste your API key, test the connection.
+- **Ollama or LM Studio:** start the server on this Mac. Under **Modelle > Lokaler Modell-Server**, choose the server, check the port, select a model and click **Verbindung testen**. Under **KI-Modi > Gerät zuerst**, select the server under **Auf diesem Mac**. Check [forwarding settings](privacy.md#when-data-leaves-your-mac) first.
 
 ## 5. Shortcuts
 

@@ -79,8 +79,8 @@ Keyboards without `fn`: set your own shortcut per mode in the settings.
 - **Last text at hand:** the menu bar window shows your last text near the top. One click copies it.
 - **Settings in their own window:** Allgemein, Diktat, Modi, Modelle, Meeting and Wörterbuch in a sidebar. Blitztext stays a menu bar app without a Dock icon.
 - **Sound off while recording:** a podcast or music is muted while you speak and back right after.
-- **Meetings in the room and online:** start a meeting from the main page with "Im Raum" or "Online", record a conversation through the microphone, get the transcript by person (Person 1, Person 2, rename them, or give a single part to another person; click the title to rename the meeting) and, if you like, a summary with decisions and to-dos that pastes into mail and documents with headings and lists. For calls, "Online-Meeting" (beta) also records what your Mac plays, for example from Teams, Zoom or Meet: you are "Ich", the others are told apart by voice, and what your microphone picks up from the speakers is filtered out of your part. Live notes (beta) show topics, decisions and to-dos while the meeting runs. Everything runs on your Mac and the recordings are deleted afterwards. Apple Silicon only. Please ask everyone before you record.
-- **Local language model for meetings (beta):** download Gemma 4 in the settings under Meeting (E4B from 16 GB of memory, 12B from 24 GB). It summarizes long meetings more exactly than Apple Intelligence, on your Mac. A model server on this Mac (a custom address on localhost, for example Ollama or LM Studio) can write summaries and live notes too; providers on the internet never get a meeting.
+- **Meetings in the room and online:** start a meeting from the main page with "Im Raum" or "Online", record a conversation through the microphone, get the transcript by person (Person 1, Person 2, rename them, or give a single part to another person; click the title to rename the meeting) and, if you like, a summary with decisions and to-dos that pastes into mail and documents with headings and lists. For calls, "Online-Meeting" (beta) also records what your Mac plays, for example from Teams, Zoom or Meet: you are "Ich", the others are told apart by voice, and what your microphone picks up from the speakers is filtered out of your part. Live notes (beta) show topics, decisions and to-dos while the meeting runs. Transcription runs on your Mac. Blitztext deletes the recordings after successful evaluation. Apple Silicon only. Please ask everyone before you record.
+- **Local language model for meetings (beta):** download Gemma 4 in the settings under Meeting (E4B from 16 GB of memory, 12B from 24 GB). It summarizes long meetings more exactly than Apple Intelligence, on your Mac. You can also select a local server such as Ollama or LM Studio for summaries and live notes. Check its [forwarding settings](docs/privacy.md#when-data-leaves-your-mac) before sharing meeting text.
 - **Text lands in the right place:** if you click into another field while a writing mode still works, the text goes to the clipboard instead of the wrong field. After a writing mode, "Wortgenau statt ..." in the menu swaps in what you actually said.
 - **Voice memos and WhatsApp voice messages:** drop an audio file on Blitztext and get the text, optionally with paragraphs.
 - **Dictionary:** names and terms spelled your way, fixed replacements ("n acht n" becomes "n8n").
@@ -117,11 +117,12 @@ The app is in German for now.
 
 ```text
 Speech recognition:  your Mac (Parakeet or Whisper, Core ML / Neural Engine)
-Writing modes:       your Mac (Apple Intelligence)
+Writing modes:       Apple Intelligence or a local model server
                      or, if you add one, your own model provider with your own API key
 Meetings:            your Mac (transcript, speakers, live notes, summary with
                      Apple Intelligence, the optional local model or a model
-                     server on this Mac), never a provider on the internet
+                     server on this Mac)
+Local servers:       may forward text depending on their configuration
 Model download:      Hugging Face, once per model
 Update check:        GitHub releases of this repository (can be turned off)
 ```
