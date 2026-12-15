@@ -6,7 +6,7 @@ This page covers the Mac app and, further down, the [iPhone app](#iphone-app). B
 
 ## What Stays On Your Mac
 
-- **Audio:** recorded and transcribed on your Mac with a local model (Parakeet or Whisper). Temporary recordings are deleted after each workflow. A dictation whose transcription failed stays on your Mac for up to 24 hours, so it can be transcribed again from the menu; then it is deleted.
+- **Audio:** recorded and transcribed on your Mac with a local model (Parakeet, Cohere or Whisper). Temporary recordings are deleted after each workflow. A dictation whose transcription failed stays on your Mac for up to 24 hours, so it can be transcribed again from the menu; then it is deleted.
 - **Writing modes with Apple Intelligence:** run on your Mac.
 - **Settings, dictionary, prompts:** local app storage.
 - **History (optional):** encrypted on your Mac with a key kept in the macOS Keychain, kept as long as you choose (off, 24 hours, 7 days).

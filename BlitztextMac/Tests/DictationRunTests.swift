@@ -252,6 +252,20 @@ final class DictationRunTests: XCTestCase {
         var errorDescription: String? { "In der Aufnahme war keine Sprache zu h\u{00F6}ren." }
     }
 
+    func testCappedCohereDictationIsKeptEvenWhenShort() async {
+        let keeper = Keeper()
+        let dictation = Dictation(safekeeping: keeper.safekeeping)
+        dictation.recorder.recordedSeconds = 1.5
+        dictation.run.start()
+        await dictation.run.stop { _, _, _ in
+            try await CohereTranscript.completeText(canSplit: false) { _ in ("Hallo", 1) }
+        }?.value
+        XCTAssertEqual(keeper.kept.count, 1)
+        XCTAssertEqual(dictation.errors, [
+            CohereTranscript.Incomplete().localizedDescription.appendingSentence(UnfinishedRecordings.notice)
+        ])
+    }
+
     /// An accidental shortcut: nothing to keep.
     func testShortRecordingWithoutSpeechGoes() async {
         let keeper = Keeper()
