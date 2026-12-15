@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reine Textlogik der Diktat-Tagesdatei: welcher Tag gilt, wie die Datei
+/// Reine Textlogik für Tagesdateien und einzelne Diktate: welcher Tag gilt, wie die Datei
 /// heißt, wie ihr Kopf und ihre Abschnitte aussehen. Kein Dateisystem, keine
 /// Uhr, keine Einstellungen aus der App. Alles hier ist prüfbar, ohne etwas
 /// zu schreiben.

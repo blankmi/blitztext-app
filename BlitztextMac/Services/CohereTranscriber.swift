@@ -125,17 +125,21 @@ actor CohereTranscriber {
             cohereLogger.info("Cohere: language \(language, privacy: .public) not supported, detecting instead")
         }
         let cohereLanguage = CohereModel.languageCode(for: language).flatMap(CohereAsrConfig.Language.init(rawValue:))
-        // Verbatim: Fuellwoerter entfernt unsere eigene Nachbearbeitung, fuer alle Modelle gleich.
-        let result = try await pipeline.transcribeLong(
-            audio: samples,
-            models: models,
-            language: cohereLanguage,
-            transcriptMode: .verbatim
-        )
-        if result.cappedWindows > 0 {
-            cohereLogger.warning("Cohere: \(result.cappedWindows) window(s) hit the token limit, their end is missing")
-        }
-        let text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // FluidAudio ignores chunking for audio that fits in one encoder window.
+        let windowSamples = Int(CohereAsrConfig.maxAudioSeconds) * CohereAsrConfig.sampleRate
+        let text = try await CohereTranscript.completeText(canSplit: samples.count > windowSamples) { shorter in
+            if shorter {
+                cohereLogger.warning("Cohere: token limit reached, retrying with shorter chunks")
+            }
+            let result = try await pipeline.transcribeLong(
+                audio: samples,
+                models: models,
+                language: cohereLanguage,
+                transcriptMode: .verbatim,
+                chunking: shorter ? .pauseAligned() : .automatic
+            )
+            return (result.text, result.cappedWindows)
+        }.trimmingCharacters(in: .whitespacesAndNewlines)
         return HallucinationFilter.whisperText(text, longestVoicedRun: HallucinationFilter.longestVoicedRun(samples))
     }
 

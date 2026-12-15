@@ -1,6 +1,6 @@
 import Foundation
 
-/// Ein Diktat, das noch nicht in der Tagesdatei steht.
+/// Ein Diktat, das noch nicht im Vault gespeichert ist.
 struct QueuedDictation: Codable, Equatable {
     let recordedAt: Date
     let text: String

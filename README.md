@@ -33,9 +33,9 @@ Hold a shortcut, speak, let go. Blitztext turns your speech into text and pastes
 > and the Mac app follows it closely. This repository adds:
 >
 > - **Windows:** a companion app built with Tauri (`BlitztextWin/`), see [BlitztextWin/README.md](BlitztextWin/README.md).
-> - **Dictation into an inbox:** one of your own modes can append its dictation to a dated
->   Markdown file in a folder you choose, instead of pasting at the cursor. Settings: "Diktat in die Inbox".
->   Files are named `YYYY-MM-DD-diktat.md`, and the day rolls over at 04:00 local time.
+> - **Dictation into an inbox:** choose a custom mode and folder under **Diktat in die Inbox**.
+>   By default, dictations go into `YYYY-MM-DD-diktat.md`, with the day starting at 04:00 local time.
+>   Choose **Datei je Diktat** for separate files like `2026-09-04-143307-diktat.md`.
 > - **Its own releases:** macOS and Windows builds, and a Sparkle update feed served from this repository.
 > - **A gateway over http:** for the provider "Eigene Adresse", a plain-http address is allowed with an
 >   API key, so a LiteLLM gateway inside a company network works. Upstream refuses that case.
@@ -58,18 +58,18 @@ Hold a shortcut, speak, let go. Blitztext turns your speech into text and pastes
 
 ## Modes
 
-| Mode | Shortcut | What happens |
+| Mode | Default shortcut | What happens |
 |---|---|---|
 | **Blitztext** | `fn + Shift` | Speech to exact text |
 | **Blitztext+** | `fn + Control` | Speech to clean written text |
 | **Blitztext $%&!** | `fn + Option` | Frustrated speech to a calm, effective message |
 | **Blitztext :)** | `fn + Cmd` | Text with fitting emojis |
 
-Keyboards without `fn`: set your own shortcut per mode in the settings.
+Under **Modi**, you can reassign or remove an `fn` shortcut, including for custom modes. On keyboards without `fn`, record a custom shortcut there.
 
 ## Features
 
-- **Local speech recognition:** Parakeet Ultra (fast, 25 European languages), Cohere Transcribe 2 Nano (14 languages including German and English, about 585 MB) or OpenAI Whisper via WhisperKit (about 100 languages). All detect the spoken language; with "Automatisch erkennen" Parakeet and Cohere do so for every dictation, and Cohere also detects when the chosen language is not one of its 14. Meetings always use Parakeet, which provides the word timestamps for speakers. On Intel Macs Parakeet runs on the processor; Whisper and Cohere are not offered there.
+- **Local speech recognition:** Parakeet Ultra (fast, 25 European languages), Cohere Transcribe 2 Nano (14 languages including German and English, about 585 MB) or OpenAI Whisper via WhisperKit (about 100 languages). All detect the spoken language; with "Automatisch erkennen" Parakeet and Cohere do so for every dictation, and Cohere also detects when the chosen language is not one of its 14. Meetings and live notes default to Parakeet. On Apple silicon you can choose Cohere separately for meetings (beta). On Intel Macs Parakeet runs on the processor; Whisper and Cohere are not offered there.
 - **Local writing modes:** Blitztext+, $%&! and :) run with Apple Intelligence on your Mac (macOS 26). Create your own modes too, with a name, symbol, colour and instruction, for example a concept, a reply or a translation, each with its own shortcut. Optionally bring your own model provider: OpenAI, Anthropic, Google Gemini, Mistral, OpenRouter, or a local server such as Ollama or LM Studio.
 - **Fits where you type:** spaces and capitals follow the text around your cursor, also mid-sentence. Password fields are never read.
 - **Mode per app or website:** Gmail always Blitztext+, Slack with emojis, everything else word for word.
@@ -79,8 +79,8 @@ Keyboards without `fn`: set your own shortcut per mode in the settings.
 - **Last text at hand:** the menu bar window shows your last text near the top. One click copies it.
 - **Settings in their own window:** Allgemein, Diktat, Modi, Modelle, Meeting and Wörterbuch in a sidebar. Blitztext stays a menu bar app without a Dock icon.
 - **Sound off while recording:** a podcast or music is muted while you speak and back right after.
-- **Meetings in the room and online:** start a meeting from the main page with "Im Raum" or "Online", record a conversation through the microphone, get the transcript by person (Person 1, Person 2, rename them, or give a single part to another person; click the title to rename the meeting) and, if you like, a summary with decisions and to-dos that pastes into mail and documents with headings and lists. For calls, "Online-Meeting" (beta) also records what your Mac plays, for example from Teams, Zoom or Meet: you are "Ich", the others are told apart by voice, and what your microphone picks up from the speakers is filtered out of your part. Live notes (beta) show topics, decisions and to-dos while the meeting runs. Everything runs on your Mac and the recordings are deleted afterwards. Apple Silicon only. Please ask everyone before you record.
-- **Local language model for meetings (beta):** download Gemma 4 in the settings under Meeting (E4B from 16 GB of memory, 12B from 24 GB). It summarizes long meetings more exactly than Apple Intelligence, on your Mac. A model server on this Mac (a custom address on localhost, for example Ollama or LM Studio) can write summaries and live notes too; providers on the internet never get a meeting.
+- **Meetings in the room and online:** start a meeting from the main page with "Im Raum" or "Online", record a conversation through the microphone, get the transcript by person (Person 1, Person 2, rename them, or give a single part to another person; click the title to rename the meeting) and, if you like, a summary with decisions and to-dos that pastes into mail and documents with headings and lists. For calls, "Online-Meeting" (beta) also records what your Mac plays, for example from Teams, Zoom or Meet: you are "Ich", the others are told apart by voice, and what your microphone picks up from the speakers is filtered out of your part. Live notes (beta) show topics, decisions and to-dos while the meeting runs. Transcription runs on your Mac. Blitztext deletes the recordings after successful evaluation. Apple Silicon only. Please ask everyone before you record.
+- **Local language model for meetings (beta):** download Gemma 4 in the settings under Meeting (E4B from 16 GB of memory, 12B from 24 GB). It summarizes long meetings more exactly than Apple Intelligence, on your Mac. You can also select a local server such as Ollama or LM Studio for summaries and live notes. Check its [forwarding settings](docs/privacy.md#when-data-leaves-your-mac) before sharing meeting text.
 - **Text lands in the right place:** if you click into another field while a writing mode still works, the text goes to the clipboard instead of the wrong field. After a writing mode, "Wortgenau statt ..." in the menu swaps in what you actually said.
 - **Voice memos and WhatsApp voice messages:** drop an audio file on Blitztext and get the text, optionally with paragraphs.
 - **Dictionary:** names and terms spelled your way, fixed replacements ("n acht n" becomes "n8n").
@@ -117,11 +117,12 @@ The app is in German for now.
 
 ```text
 Speech recognition:  your Mac (Parakeet, Cohere or Whisper, Core ML / Neural Engine)
-Writing modes:       your Mac (Apple Intelligence)
+Writing modes:       Apple Intelligence or a local model server
                      or, if you add one, your own model provider with your own API key
 Meetings:            your Mac (transcript, speakers, live notes, summary with
                      Apple Intelligence, the optional local model or a model
-                     server on this Mac), never a provider on the internet
+                     server on this Mac)
+Local servers:       may forward text depending on their configuration
 Model download:      Hugging Face, once per model
 Update check:        GitHub releases of this repository (can be turned off)
 ```

@@ -66,7 +66,7 @@ enum CohereModel {
         return "\(displayName) kennt die gewählte Sprache nicht und erkennt die Sprache deshalb selbst. Dabei kann Text in einer falschen Sprache entstehen."
     }
 
-    /// Tempo und Genauigkeit aus dem gepaarten Vergleich in Schritt 1
+    /// Tempo und Genauigkeit aus dem gepaarten FLEURS-Vergleich
     /// (docs/superpowers/specs/2026-12-12-cohere-transcribe-design.md), mit denselben Formeln
     /// wie bei `LocalModelRating`: Blitztexts Lauf von FluidAudios FLEURS-Benchmark, dieselben
     /// 350 deutschen Clips auf v0.18.7 und `revision`, Apple M5 Max, Deutsch vorgegeben,
@@ -173,5 +173,27 @@ struct CohereModelFiles {
         }
         try fileManager.moveItem(at: stagedDirectory, to: directory)
         try? fileManager.removeItem(at: stagingRoot)
+    }
+}
+
+/// A capped window loses speech. Only a complete result may reach the clipboard or file export.
+enum CohereTranscript {
+    struct Incomplete: LocalizedError {
+        var errorDescription: String? {
+            "Cohere konnte die Aufnahme nicht vollständig transkribieren. Bitte mit Parakeet oder Whisper erneut versuchen."
+        }
+    }
+
+    static func completeText(
+        canSplit: Bool,
+        decode: (_ shorterChunks: Bool) async throws -> (text: String, cappedWindows: Int)
+    ) async throws -> String {
+        let first = try await decode(false)
+        guard first.cappedWindows > 0 else { return first.text }
+        guard canSplit else { throw Incomplete() }
+        try Task.checkCancellation()
+        let retry = try await decode(true)
+        guard retry.cappedWindows == 0 else { throw Incomplete() }
+        return retry.text
     }
 }

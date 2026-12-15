@@ -2,7 +2,7 @@
 
 **Datum:** 2026-12-12
 **Stand Mac:** 1.18.2
-**Status:** Konzept, ueberarbeitet nach Johns Review (2026-12-12)
+**Status:** Entwurf vom 12. Dezember 2026 für Diktate und Audiodateien. Die spätere Meeting-Option ist in [Lokale Modelle](../../local-models.md) beschrieben.
 
 ## Ziel
 
@@ -156,7 +156,7 @@ Neues Actor `BlitztextMac/Services/CohereTranscriber.swift`, gebaut wie
   - Sprachzuordnung: Die App-Sprache wird auf `CohereAsrConfig.Language`
     abgebildet. Bei "Automatisch erkennen" oder einer Sprache ausserhalb der 14
     wird `nil` uebergeben (Erkennung).
-  - Liefert das Ergebnis `cappedWindows > 0`, wird das geloggt.
+  - Bei `cappedWindows > 0` fehlt Sprache. Bei mehr als 35 Sekunden Audio versucht die App es einmal mit kürzeren Abschnitten. Ein unvollständiges Ergebnis führt zu einem Fehler.
 - `WhisperDictation.run` verlangt ein `WhisperKit`-Objekt. Wir nutzen deshalb
   die passenden `HallucinationFilter`-Funktionen direkt und danach die
   vorhandene Nachbearbeitung.
@@ -210,4 +210,4 @@ Neues Actor `BlitztextMac/Services/CohereTranscriber.swift`, gebaut wie
   diktiert, bekommt plausibel klingenden, aber falschen Text. Der Hinweis
   (Schritt 3) macht das sichtbar, verhindert es aber nicht.
 - **Standardmodell.** Ob Nano bei besserem Ergebnis Parakeet als Standard fuer
-  neue Installationen abloest, ist eine Produktfrage fuer den Operator.
+  neue Installationen abloest, ist eine offene Produktentscheidung.

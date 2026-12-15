@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Einstellungen der Vault-Inbox: welcher eigene Modus in die Tagesdatei
+/// Einstellungen der Vault-Inbox: welcher eigene Modus in den Vault
 /// schreibt, wohin, und was mit liegengebliebenen Diktaten ist.
 ///
 /// Eine Ergaenzung dieses Forks. Eigene Datei, damit das Originalprojekt in

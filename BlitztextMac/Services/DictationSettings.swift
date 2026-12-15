@@ -1,6 +1,6 @@
 import Foundation
 
-/// Sphäre der Tagesdatei. Vorgabe ist beruf, weil der Kanal im Arbeitsalltag
+/// Sphäre des Diktats. Vorgabe ist beruf, weil der Kanal im Arbeitsalltag
 /// benutzt wird. Der Inbox-Sortierer korrigiert das je Abschnitt, wenn der
 /// Inhalt privat ist. Blitztext soll das nicht erraten.
 enum DictationSphere: String, Codable, CaseIterable, Identifiable {
@@ -40,7 +40,7 @@ struct DictationSettings: Codable, Equatable {
     var vaultFolderPath: String = ""
     var writesSecondBrainFrontmatter: Bool = false
     var sphere: DictationSphere = .beruf
-    /// Die `id` des eigenen Modus, dessen Diktate in die Tagesdatei gehen
+    /// Die `id` des eigenen Modus, dessen Diktate in den Vault gehen
     /// statt an den Cursor. Leer heisst: kein Modus schreibt in den Vault.
     ///
     /// Frueher war das ein eigener Workflow-Typ im Fork. Seit das

@@ -38,7 +38,7 @@ actor VaultInboxService {
         self.fileManager = fileManager
     }
 
-    /// Hängt ein Diktat an die Tagesdatei seines wirksamen Datums an und
+    /// Speichert ein Diktat je nach Einstellung einzeln oder in der Tagesdatei und
     /// liefert die geschriebene Datei zurück.
     func append(text: String, recordedAt: Date, settings: DictationSettings) throws -> URL {
         let ordner = try resolvedFolder(settings.vaultFolderPath)

@@ -215,3 +215,38 @@ final class CohereModelTests: XCTestCase {
         XCTAssertTrue(files.isComplete(files.stagedDirectory))
     }
 }
+
+final class CohereTranscriptTests: XCTestCase {
+    func testCompleteResultNeedsNoRetry() async throws {
+        let text = try await CohereTranscript.completeText(canSplit: true) { shorter in
+            XCTAssertFalse(shorter)
+            return ("Hallo", 0)
+        }
+        XCTAssertEqual(text, "Hallo")
+    }
+
+    func testRetryReplacesPartialText() async throws {
+        var attempts = [Bool]()
+        let text = try await CohereTranscript.completeText(canSplit: true) { shorter in
+            attempts.append(shorter)
+            return shorter ? ("Hallo Welt", 0) : ("Hallo", 1)
+        }
+        XCTAssertEqual(attempts, [false, true])
+        XCTAssertEqual(text, "Hallo Welt")
+    }
+
+    func testCappedTextFailsAfterAtMostOneRetry() async throws {
+        for canSplit in [false, true] {
+            var attempts = [Bool]()
+            do {
+                _ = try await CohereTranscript.completeText(canSplit: canSplit) { shorter in
+                    attempts.append(shorter)
+                    return ("Hallo", 2)
+                }
+                XCTFail("Partial text must never count as success")
+            } catch is CohereTranscript.Incomplete {
+                XCTAssertEqual(attempts, canSplit ? [false, true] : [false])
+            }
+        }
+    }
+}
