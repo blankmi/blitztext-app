@@ -11,7 +11,7 @@ This page covers the Mac app and, further down, the [iPhone app](#iphone-app). B
 - **Settings, dictionary, prompts:** local app storage.
 - **History (optional):** encrypted on your Mac with a key kept in the macOS Keychain, kept as long as you choose (off, 24 hours, 7 days).
 - **API keys** for an optional model provider: in the macOS Keychain.
-- **Text around the cursor:** when a dictation starts, Blitztext reads the focused text field through the Accessibility API to fit spaces and capitals. Password fields are never read. The text stays on your Mac, unless you turn on "KI-Modi sehen den Text am Cursor" (see below).
+- **Text around the cursor:** when a dictation starts, Blitztext reads the focused text field through the Accessibility API to fit spaces and capitals. Password fields are never read. Fitting spaces and capitals happens on your Mac. Sharing the surrounding text with a writing model is a separate choice for each mode (see below).
 - **Meetings:** the microphone and, for online meetings, the sound your Mac plays are recorded and transcribed on your Mac; speaker detection runs there too. The audio is deleted after the evaluation; a meeting that was never evaluated keeps its audio for 30 days, then it is deleted too. The recordings are excluded from Time Machine. Transcript and summary are stored encrypted on your Mac and stay in your backups, so a restored Mac keeps its meetings. Live notes and the summary use only the local language model, Apple Intelligence or a model server running on this Mac ("Eigene Adresse" pointing at localhost), never a provider on the internet, whatever is set for the writing modes. Note that an address on localhost can also be a tunnel to another computer (an SSH port forward, for example); then the text goes where you set that tunnel up to go.
 - **Browser address:** only if you added a website to "Modus je App", Blitztext reads the address of the frontmost browser tab when you press the Blitztext shortcut, to pick the mode. It stays on your Mac.
 
@@ -19,7 +19,7 @@ This page covers the Mac app and, further down, the [iPhone app](#iphone-app). B
 
 - **Model download:** loading a speech model, or the optional local language model for meetings, downloads it from Hugging Face (huggingface.co). Hugging Face sees the request, as with any download.
 - **Optional model provider:** if you add your own provider and API key, the *recognized text* of the writing modes goes directly from your Mac to that provider. Audio never does. Your contract and their privacy terms apply.
-- **Text around the cursor for the writing modes (off by default):** with "KI-Modi sehen den Text am Cursor" on, the text around your cursor goes along to the writing mode. With Apple Intelligence it stays on your Mac; with your own model provider it goes to that provider.
+- **Text around the cursor for the writing modes (off by default):** "KI-Modi sehen den Text am Cursor" sets the default. Under **Modi**, a custom mode can override both the model and this setting. Even with the global switch off, a mode with context enabled sends the surrounding text along with the dictation to its selected model. With Apple Intelligence it stays on your Mac. With an external provider it goes to that provider.
 - **Update check:** Blitztext asks the GitHub releases of this repository for a new version (Sparkle). GitHub sees the request, as with any download. Turn it off in Settings > Allgemein > Über Blitztext. On Macs where Blackboat's Jamf installed Blitztext, it does not check; updates come from Jamf.
 
 ## Clipboard

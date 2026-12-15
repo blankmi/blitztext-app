@@ -19,13 +19,13 @@ struct MacAIProviderSection: View {
 
     var body: some View {
         SettingsSection(title: "Modell-Anbieter") {
-            Text("Optional. Mit Apple Intelligence laufen die KI-Modi auf diesem Mac. Ein eigener API-Key hilft, wenn Apple Intelligence fehlt oder mehr Qualität gefragt ist.")
+            Text("Optional. Ein eigener API-Key hilft, wenn auf diesem Mac kein passendes Modell l\u{00E4}uft oder mehr Qualit\u{00E4}t gefragt ist. Welches Modell die KI-Modi nutzen, steht oben unter KI-Modi und in jedem eigenen Modus.")
                 .font(.ui(12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             Picker("Anbieter", selection: providerBinding) {
-                Text("Keiner, nur auf diesem Mac").tag(AIProvider?.none)
+                Text("Keiner").tag(AIProvider?.none)
                 ForEach(AIProvider.allCases) { provider in
                     Text(provider.displayName).tag(AIProvider?.some(provider))
                 }
@@ -133,7 +133,7 @@ struct MacAIProviderSection: View {
         }
 
         Label {
-            Text("Ab jetzt gehen die Texte der KI-Modi an \(provider.displayName), wenn Apple Intelligence nicht übernimmt. Die Sprache selbst bleibt auf diesem Mac. Es gelten die Bedingungen und Kosten des Anbieters. Der Key liegt im Schlüsselbund dieses Macs.")
+            Text("Wenn ein KI-Modus \(provider.displayName) nutzt, erh\u{00E4}lt der Anbieter den Text und gegebenenfalls den Cursor-Kontext. Die Sprache selbst bleibt auf diesem Mac. Es gelten die Bedingungen und Kosten des Anbieters. Der Key liegt im Schl\u{00FC}sselbund dieses Macs.")
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: "arrow.up.forward.circle.fill")

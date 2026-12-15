@@ -594,9 +594,9 @@ struct CustomizeSettingsView: View {
         case .onDevice:
             return "Apple Intelligence ist bereit. Umformulieren läuft auf diesem Mac."
         case .localServer(let server) where !server.isUsable:
-            return "Die KI-Modi sind auf \(server.kind.displayName) gestellt, oben ist aber noch kein Modell gewählt. Bis dahin bleibt der wortgenaue Text, es geht nichts an einen Modell-Anbieter."
-        case .localServer(let server):
-            return "Umformulieren läuft über \(server.modelDescription). Die Texte gehen nur an den Server auf diesem Mac. Antwortet er nicht, bleibt der wortgenaue Text, ohne Wechsel zu einem anderen Modell."
+            return "Die KI-Modi sind auf \(server.kind.displayName) gestellt, oben ist aber noch kein Modell gewählt. Bis dahin bleibt in Modi mit Standard der wortgenaue Text, sie schicken nichts an einen Modell-Anbieter."
+        case .localServer:
+            return (ModeAI.routeSentence(appState.aiRoute, seesFieldContext: false) ?? "") + " Antwortet er nicht, bleibt der wortgenaue Text, ohne Wechsel zu einem anderen Modell."
         case .provider:
             if engine == .provider || appleReason == nil {
                 return "Umformulieren läuft über den Modell-Anbieter unten."
@@ -867,7 +867,7 @@ struct CustomizeSettingsView: View {
                     .toggleStyle(.trailingSwitch)
                     .font(.ui(11.5))
 
-                Text("Blitztext+, $%&!, :) und eigene Modi bekommen den Text rund um den Cursor als Kontext, etwa die Mail, auf die du antwortest. Mit einem Modell-Anbieter geht dieser Text mit an den Anbieter.")
+                Text("Blitztext+, $%&!, :) und eigene Modi bekommen den Text rund um den Cursor als Kontext, etwa die Mail, auf die du antwortest. Mit einem Modell-Anbieter geht dieser Text mit an den Anbieter. Jeder eigene Modus kann das unter Modi abweichend ein- oder ausschalten.")
                     .font(.ui(12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

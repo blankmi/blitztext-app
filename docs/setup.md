@@ -37,6 +37,8 @@ Blitztext+, $%&! and :) need a language model:
 - **Apple Intelligence** (macOS 26, turned on in System Settings): runs on your Mac. Nothing to configure.
 - **Your own model provider** (optional): **Settings > Modelle > Modell-Anbieter**, choose a provider, paste your API key, test the connection. Local servers such as Ollama or LM Studio work via "Eigene Adresse".
 
+Under **Modi**, each custom mode can choose its own model and whether to include text around the cursor, even when the global context setting is off.
+
 ## 5. Shortcuts
 
 `fn` shortcuts only work on Apple keyboards. For other keyboards set your own shortcut per mode in **Settings > Modi** (e.g. `⌃⌥D` or `F13`). You can reassign or remove an `fn` combination here. A registered custom shortcut takes precedence until you remove it. `fn` itself cannot be part of an own shortcut.
