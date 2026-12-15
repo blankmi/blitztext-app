@@ -447,19 +447,23 @@ struct MenuBarView: View {
     }
 
     private var statusIsLocal: Bool {
-        TextRewriter.runsLocally(engine: appState.appSettings.rewriteEngine) || !appState.isAIProviderReady
+        if case .provider = appState.aiRoute { return false }
+        return true
     }
 
     /// Where the speech and the AI modes run right now.
     private var aiStatusText: String {
-        let engine = appState.appSettings.rewriteEngine
-        if TextRewriter.runsLocally(engine: engine) {
+        switch appState.aiRoute {
+        case .onDevice:
             return "Sprache und KI-Modi bleiben auf diesem Mac."
+        case .localServer(let server):
+            // The first hop only: what the server does with the text is up to it.
+            return "Sprache bleibt auf diesem Mac, KI-Modi gehen an \(server.kind.displayName) auf diesem Mac."
+        case .provider(let config):
+            return "Sprache bleibt auf diesem Mac, KI-Modi \u{00FC}ber \(config.provider.displayName)."
+        case .none:
+            return "Sprache bleibt auf diesem Mac. KI-Modi brauchen Apple Intelligence, einen lokalen Modell-Server oder einen API-Key."
         }
-        if appState.isAIProviderReady, let provider = appState.aiProvider?.provider {
-            return "Sprache bleibt auf diesem Mac, KI-Modi \u{00FC}ber \(provider.displayName)."
-        }
-        return "Sprache bleibt auf diesem Mac. KI-Modi brauchen Apple Intelligence oder einen API-Key."
     }
 
     private func modePanelSubtitle(selectedModelInstalled: Bool) -> String {

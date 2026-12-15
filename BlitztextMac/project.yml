@@ -125,6 +125,13 @@ targets:
       - path: Services/ShortcutModifiers.swift
       - path: ../BlitztextShared/AI/InventedDeadlineFilter.swift
       - path: ../BlitztextShared/AI/AIStepFailed.swift
+      # Local model server: routing, server answers, request counting.
+      - path: ../BlitztextShared/AI/LocalServer.swift
+      - path: ../BlitztextShared/AI/AIClient.swift
+      - path: ../BlitztextShared/AI/AIProvider.swift
+      - path: ../BlitztextShared/AI/TextRewriter.swift
+      - path: ../BlitztextShared/AI/ModePrompts.swift
+      - path: Services/LocalLanguageModel/MeetingModelChoice.swift
       - path: ../BlitztextShared/AI/RewriteGuard.swift
       - path: ../BlitztextShared/AI/PromptLanguage.swift
       - path: ../BlitztextShared/Meeting/SpeakerAlignment.swift

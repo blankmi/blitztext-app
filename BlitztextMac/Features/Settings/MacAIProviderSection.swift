@@ -6,6 +6,9 @@ struct MacAIProviderSection: View {
 
     @State private var keyInput = ""
     @State private var testState: TestState = .idle
+    /// The result of "Als lokalen Server übernehmen"; shown after the provider is gone.
+    @State private var transferState: TestState = .idle
+    @State private var transferMessage: String?
 
     private enum TestState: Equatable {
         case idle
@@ -28,6 +31,13 @@ struct MacAIProviderSection: View {
                 }
             }
             .controlSize(.small)
+
+            if let transferMessage {
+                Label(transferMessage, systemImage: "checkmark.circle.fill")
+                    .font(.ui(12))
+                    .foregroundStyle(BlitztextTheme.ready)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             if let config = appState.aiProvider {
                 providerFields(config)
@@ -85,9 +95,12 @@ struct MacAIProviderSection: View {
                     .textFieldStyle(.roundedBorder)
                     .font(.ui(11.5))
             }
-            Text("OpenAI-kompatible Adresse, zum Beispiel Ollama oder LM Studio auf diesem Mac.")
+            Text("OpenAI-kompatible Adresse, zum Beispiel ein Gateway im eigenen Netz.")
                 .font(.ui(12))
                 .foregroundStyle(.secondary)
+            if AIClient.isAddressOnThisMac(config.baseURL) {
+                localServerHint(config)
+            }
             if AIClient.isInsecureAddress(appState.aiProvider?.baseURL ?? "") {
                 Label(
                     "http:// zu einem anderen Rechner: Texte und API-Key gehen unverschlüsselt durchs Netz. Nur für ein Gateway im eigenen Netz sinnvoll.",
@@ -130,6 +143,38 @@ struct MacAIProviderSection: View {
         .foregroundStyle(.secondary)
     }
 
+    /// "Eigene Adresse" on this Mac: the local server is the better place. Taken over only
+    /// on request and after the server said what it is; with a key or an address the local
+    /// server cannot represent, it stays as it is.
+    @ViewBuilder
+    private func localServerHint(_ config: AIProviderConfig) -> some View {
+        let port = LocalServerAPI.transferablePort(fromCustomAddress: config.baseURL)
+        let canTransfer = port != nil && maskedKey(.custom) == nil && LocalServerSettings.shared.config == nil
+        Text(canTransfer
+             ? "F\u{00FC}r Ollama und LM Studio auf diesem Mac gibt es oben den lokalen Modell-Server. Dort bekommt der Server nie einen API-Key, und Blitztext pr\u{00FC}ft vor jedem Text, ob ein Cloud-Modell antwortet."
+             : "F\u{00FC}r Ollama und LM Studio auf diesem Mac gibt es oben den lokalen Modell-Server.")
+            .font(.ui(12))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        if canTransfer, let port {
+            HStack(spacing: 8) {
+                Button("Als lokalen Server \u{00FC}bernehmen") { transfer(config, port: port) }
+                    .buttonStyle(SubtleButtonStyle())
+                    .disabled(transferState == .testing)
+                if transferState == .testing {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .font(.ui(10.5, .medium))
+            if case .failed(let message) = transferState {
+                Text(message)
+                    .font(.ui(12))
+                    .foregroundStyle(BlitztextTheme.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     // MARK: - Bindings
 
     private var providerBinding: Binding<AIProvider?> {
@@ -138,6 +183,8 @@ struct MacAIProviderSection: View {
             set: { provider in
                 keyInput = ""
                 testState = .idle
+                transferState = .idle
+                transferMessage = nil
                 appState.aiProvider = provider.map { AIProviderConfig(provider: $0) }
             }
         )
@@ -174,6 +221,42 @@ struct MacAIProviderSection: View {
         keyInput = ""
         appState.aiKeyRevision += 1
         testState = .idle
+    }
+
+    /// Moves "Eigene Adresse" to the local server once the server answers as Ollama or LM
+    /// Studio and the model passes its checks. The AI modes keep going where they went: to
+    /// this server when they went to the provider, else to Apple Intelligence.
+    private func transfer(_ config: AIProviderConfig, port: Int) {
+        transferState = .testing
+        Task {
+            do {
+                let kind = try await LocalServerClient.identify(port: port)
+                let engine = appState.appSettings.rewriteEngine
+                let aiModesWentHere = engine == .provider || !TextRewriter.isLocalAvailable
+                let server = LocalServerConfig(kind: kind, port: port, model: config.model, runsAIModes: aiModesWentHere)
+                try await LocalServerClient.verify(server, checksModel: true)
+                // Changed while the server answered: leave the newer settings alone.
+                guard appState.aiProvider == config, maskedKey(.custom) == nil, LocalServerSettings.shared.config == nil,
+                      appState.appSettings.rewriteEngine == engine
+                else {
+                    transferState = .failed("Nicht \u{00FC}bernommen: Die Einstellungen haben sich inzwischen ge\u{00E4}ndert.")
+                    return
+                }
+                LocalServerSettings.shared.config = server
+                if engine == .provider {
+                    appState.appSettings.rewriteEngine = .automatic
+                }
+                appState.aiProvider = nil
+                transferState = .idle
+                testState = .idle
+                transferMessage = "\(server.modelDescription) ist jetzt der lokale Modell-Server. "
+                    + (aiModesWentHere
+                       ? "Die KI-Modi laufen weiter dar\u{00FC}ber, jetzt unter \u{201E}\(TextRewriter.Engine.automatic.displayName)\u{201C}."
+                       : "Die KI-Modi bleiben bei Apple Intelligence.")
+            } catch {
+                transferState = .failed("Nicht \u{00FC}bernommen: \(error.localizedDescription)")
+            }
+        }
     }
 
     private func test(_ config: AIProviderConfig) {

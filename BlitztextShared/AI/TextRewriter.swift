@@ -84,14 +84,47 @@ enum TextRewriter {
 
     static var isLocalAvailable: Bool { localAvailability == .available }
 
-    /// Whether any model can run the AI step with this engine setting.
-    static func canRewrite(engine: Engine) -> Bool {
-        (engine == .automatic && isLocalAvailable) || AIProviderStore.isConfigured
+    /// Where the next rewrite goes. Decided from the settings alone, never from whether a
+    /// server answers: a stopped local server must not hand the text to the provider.
+    enum Route: Equatable {
+        /// Apple Intelligence.
+        case onDevice
+        /// The model server on this Mac, chosen under "Gerät zuerst".
+        case localServer(LocalServerConfig)
+        case provider(AIProviderConfig)
+        case none
     }
 
-    /// True when the next rewrite runs on the device.
+    static func route(engine: Engine) -> Route {
+        route(
+            engine: engine,
+            localServer: LocalServerStore.forAIModes,
+            appleAvailable: isLocalAvailable,
+            provider: AIProviderStore.isConfigured ? AIProviderStore.config : nil
+        )
+    }
+
+    /// - Parameter provider: The provider when it is ready (key, consent).
+    static func route(engine: Engine, localServer: LocalServerConfig?, appleAvailable: Bool, provider: AIProviderConfig?) -> Route {
+        if engine == .automatic {
+            if let localServer { return .localServer(localServer) }
+            if appleAvailable { return .onDevice }
+        }
+        return provider.map { .provider($0) } ?? .none
+    }
+
+    /// Whether any model can run the AI step with this engine setting.
+    static func canRewrite(engine: Engine) -> Bool {
+        route(engine: engine) != .none
+    }
+
+    /// True when the next rewrite stays on this Mac or device: Apple Intelligence or the
+    /// local server (whose first hop is this Mac).
     static func runsLocally(engine: Engine) -> Bool {
-        engine == .automatic && isLocalAvailable
+        switch route(engine: engine) {
+        case .onDevice, .localServer: return true
+        case .provider, .none: return false
+        }
     }
 
     /// - Parameters:
@@ -131,17 +164,20 @@ enum TextRewriter {
         }
 
         let result: String
-        if runsLocally(engine: engine) {
-            // No silent switch to a provider: the app promises the text stays on the device.
+        // No silent switch from a local model to a provider: the app promises the text stays
+        // on this Mac. A local server that fails throws; the caller keeps the original text.
+        switch route(engine: engine) {
+        case .onDevice:
             result = try await rewriteLocally(prompt, instruction: instruction, deterministic: deterministic)
-        } else {
-            guard let config = AIProviderStore.config, AIProviderStore.isConfigured else {
-                if let config = AIProviderStore.config, AIProviderStore.awaitsConsent {
-                    throw RewriteError.noConsent(AIProviderConsent.missingMessage(for: config))
-                }
-                throw RewriteError.noModel
-            }
+        case .localServer(let server):
+            result = try await LocalServerClient.complete(instruction: instruction, text: prompt, config: server)
+        case .provider(let config):
             result = try await AIClient.complete(instruction: instruction, text: prompt, config: config)
+        case .none:
+            if let config = AIProviderStore.config, AIProviderStore.awaitsConsent {
+                throw RewriteError.noConsent(AIProviderConsent.missingMessage(for: config))
+            }
+            throw RewriteError.noModel
         }
 
         var answer = result
