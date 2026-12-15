@@ -39,6 +39,6 @@ Blitztext+, $%&! and :) need a language model:
 
 ## 5. Shortcuts
 
-`fn` shortcuts only work on Apple keyboards. For other keyboards set your own shortcut per mode in **Settings > Allgemein > Tastenkürzel** (e.g. `⌃⌥D` or `F13`). An own shortcut replaces the `fn` shortcut of that mode. `fn` itself cannot be part of an own shortcut.
+`fn` shortcuts only work on Apple keyboards. For other keyboards set your own shortcut per mode in **Settings > Modi** (e.g. `⌃⌥D` or `F13`). You can reassign or remove an `fn` combination here. A registered custom shortcut takes precedence until you remove it. `fn` itself cannot be part of an own shortcut.
 
 **Halten:** hold to record, release to process. **Drücken:** press to start, press again or `Esc` to stop.

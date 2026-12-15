@@ -98,6 +98,9 @@ final class AppState {
             if oldValue.customHotkeys != appSettings.customHotkeys || modesChanged {
                 hotkeyService.updateCustomHotkeys(appSettings.resolvedCustomHotkeys)
             }
+            if oldValue.fnChordModes != appSettings.fnChordModes || modesChanged {
+                hotkeyService.updateFnChords(appSettings.resolvedFnChords)
+            }
             if oldValue.historyRetention != appSettings.historyRetention {
                 history.updateRetention(appSettings.historyRetention)
             }
@@ -248,6 +251,7 @@ final class AppState {
             }
         }
         hotkeyService.updateCustomHotkeys(appSettings.resolvedCustomHotkeys)
+        hotkeyService.updateFnChords(appSettings.resolvedFnChords)
         refreshAccessibilityPermission()
         migrateToSetupAssistant()
         KeychainService.removeLegacyServerCredentials()
@@ -367,15 +371,29 @@ final class AppState {
         var settings = appSettings
         settings.removeCustomModeOrphans()
         guard settings.customHotkeys != appSettings.customHotkeys
+            || settings.fnChordModes != appSettings.fnChordModes
             || settings.appModeRules != appSettings.appModeRules
             || settings.websiteModeRules != appSettings.websiteModeRules else { return }
         appSettings = settings
     }
 
-    /// Badge label: the custom shortcut when set, otherwise the built-in fn shortcut. Empty for
-    /// an own mode without a shortcut.
+    /// The own shortcut of `type` if macOS accepted it. A refused one stays editable in the
+    /// settings but is not advertised.
+    func workingCustomHotkey(for type: WorkflowType) -> KeyCombo? {
+        guard !hotkeyService.failedCustomHotkeys.contains(type) else { return nil }
+        return appSettings.customHotkey(for: type)
+    }
+
+    /// The shortcut that starts `type`: its working own shortcut, otherwise its fn chord.
+    /// Empty when nothing starts it; it then only starts from the menu.
     func hotkeyLabel(for type: WorkflowType) -> String {
-        appSettings.customHotkey(for: type)?.displayLabel ?? type.hotkeyLabel
+        workingCustomHotkey(for: type)?.displayLabel ?? appSettings.fnChord(for: type)?.label ?? ""
+    }
+
+    /// Built-in modes (Lokal too, which the menu leaves out) and own modes, for the
+    /// shortcut list: every mode can get a chord back.
+    var shortcutModes: [WorkflowType] {
+        WorkflowType.builtIn + appSettings.customModes.map { .custom($0.id) }
     }
 
     func setCustomHotkey(_ combo: KeyCombo?, for type: WorkflowType) {

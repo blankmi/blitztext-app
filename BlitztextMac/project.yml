@@ -159,6 +159,7 @@ targets:
       - path: Features/Settings/ModeRules.swift
       - path: Services/KeyCombo.swift
       - path: Services/HotkeyIDs.swift
+      - path: Services/FnChords.swift
       - path: Services/CustomModeFile.swift
       - path: Services/TranscriptHistoryStore.swift
       - path: Services/KeychainService.swift

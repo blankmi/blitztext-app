@@ -58,14 +58,14 @@ Hold a shortcut, speak, let go. Blitztext turns your speech into text and pastes
 
 ## Modes
 
-| Mode | Shortcut | What happens |
+| Mode | Default shortcut | What happens |
 |---|---|---|
 | **Blitztext** | `fn + Shift` | Speech to exact text |
 | **Blitztext+** | `fn + Control` | Speech to clean written text |
 | **Blitztext $%&!** | `fn + Option` | Frustrated speech to a calm, effective message |
 | **Blitztext :)** | `fn + Cmd` | Text with fitting emojis |
 
-Keyboards without `fn`: set your own shortcut per mode in the settings.
+Under **Modi**, you can reassign or remove an `fn` shortcut, including for custom modes. On keyboards without `fn`, record a custom shortcut there.
 
 ## Features
 

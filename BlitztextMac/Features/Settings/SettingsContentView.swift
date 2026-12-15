@@ -570,8 +570,6 @@ struct CustomizeSettingsView: View {
     @State private var newTerm = ""
     @State private var newSpoken = ""
     @State private var newWritten = ""
-    @State private var showsImproverPrompt = false
-    @State private var showsDampfPrompt = false
 
     private var installedLocalModels: [LocalTranscriptionModel] {
         LocalTranscriptionService.installedModels()
@@ -641,38 +639,15 @@ struct CustomizeSettingsView: View {
             // MARK: Tastenkuerzel
             SettingsSection(title: "Tastenk\u{00FC}rzel") {
 
-                VStack(spacing: 6) {
-                    ForEach(appState.menuModes) { type in
-                        HStack(spacing: 6) {
-                            let replaced = appState.appSettings.customHotkey(for: type) != nil
-                                && !appState.hotkeyService.failedCustomHotkeys.contains(type)
-                            if type.isBuiltIn {
-                                Text(type.hotkeyLabel)
-                                    .font(.system(size: 10.5, design: .monospaced))
-                                    .strikethrough(replaced)
-                                    .foregroundStyle(replaced ? .tertiary : .secondary)
-                                    .frame(width: 92, alignment: .leading)
-                                    .help(replaced ? "Ersetzt durch dein eigenes K\u{00FC}rzel" : "Standard-K\u{00FC}rzel, nur auf Apple-Tastaturen")
-                            } else {
-                                Text("kein fn")
-                                    .font(.system(size: 10.5, design: .monospaced))
-                                    .foregroundStyle(.tertiary)
-                                    .frame(width: 92, alignment: .leading)
-                                    .help("Eigene Modi starten nur mit einem eigenen K\u{00FC}rzel.")
-                            }
-                            Text(appState.displayName(for: type))
-                                .font(.ui(11.5, .medium))
-                                .lineLimit(1)
-                            Spacer(minLength: 4)
-                            HotkeyRecorderButton(appState: appState, type: type)
-                        }
-                    }
+                HStack(spacing: 8) {
+                    Text("Welches K\u{00FC}rzel welchen Modus startet, legst du je Modus unter Modi fest.")
+                        .font(.ui(12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Button("Zu Modi") { appState.settingsPane = .workflows }
+                        .buttonStyle(.subtle)
                 }
-
-                Text("Eigenes K\u{00FC}rzel rechts festlegen, z.\u{202F}B. \u{2303}\u{2325}D oder F13. Es ersetzt das fn-K\u{00FC}rzel dieses Modus. N\u{00F6}tig f\u{00FC}r externe Tastaturen, dort funktioniert fn nicht. \u{2303}Space und \u{2303}\u{2325}Space belegt macOS f\u{00FC}r die Eingabequelle.")
-                    .font(.ui(12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
 
                 // Mode picker
                 VStack(alignment: .leading, spacing: 8) {
@@ -917,90 +892,7 @@ struct CustomizeSettingsView: View {
             }
 
             if pane == .workflows {
-            // MARK: Blitztext+
-            SettingsSection(title: appState.displayName(for: .textImprover)) {
-                ModeSummary(appState: appState, type: .textImprover)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Schreibstil")
-                        .font(.ui(12))
-                        .foregroundStyle(.secondary)
-
-                    SegmentedToggle(
-                        options: TextImprovementSettings.TextTone.allCases,
-                        selection: $appState.textImprovementSettings.tone,
-                        label: { $0.displayName }
-                    )
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Kontext")
-                        .font(.ui(12))
-                        .foregroundStyle(.secondary)
-
-                    TextField("z.B. \"E-Mails im Bereich Unternehmensberatung\"", text: $appState.textImprovementSettings.context)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.ui(12))
-                }
-
-                DisclosureGroup(isExpanded: $showsImproverPrompt) {
-                    PromptEditor(
-                        text: $appState.textImprovementSettings.systemPrompt,
-                        placeholder: "z.B. \"Schreibe pr\u{00E4}gnant und ohne F\u{00FC}llw\u{00F6}rter.\"",
-                        height: 64
-                    )
-                    .padding(.top, 6)
-                } label: {
-                    Text(appState.textImprovementSettings.systemPrompt.isEmpty ? "Eigene Anweisung" : "Eigene Anweisung (aktiv)")
-                        .font(.ui(12))
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            // MARK: Blitztext $%&!
-            SettingsSection(title: appState.displayName(for: .dampfAblassen)) {
-                ModeSummary(appState: appState, type: .dampfAblassen)
-
-                DisclosureGroup(isExpanded: $showsDampfPrompt) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        PromptEditor(
-                            text: $appState.dampfAblassenSettings.systemPrompt,
-                            placeholder: "z.B. \"Formuliere den Text sachlich und freundlich um.\"",
-                            height: 110
-                        )
-                        if dampfPromptIsCustom {
-                            Button("Standard wiederherstellen") {
-                                appState.dampfAblassenSettings.systemPrompt = ModePrompts.dampfAblassenDefault
-                            }
-                            .buttonStyle(SubtleButtonStyle())
-                        }
-                    }
-                    .padding(.top, 6)
-                } label: {
-                    Text(dampfPromptIsCustom ? "Anweisung (angepasst)" : "Anweisung (Standard)")
-                        .font(.ui(12))
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            // MARK: Blitztext :)
-            SettingsSection(title: appState.displayName(for: .emojiText)) {
-                ModeSummary(appState: appState, type: .emojiText)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Emoji-Dichte")
-                        .font(.ui(12))
-                        .foregroundStyle(.secondary)
-
-                    SegmentedToggle(
-                        options: EmojiTextSettings.EmojiDensity.allCases,
-                        selection: $appState.emojiTextSettings.emojiDensity,
-                        label: { $0.displayName }
-                    )
-                }
-            }
-
-            CustomModesSection(appState: appState)
+            ModesSection(appState: appState)
 
             // Fork: Vault-Inbox, siehe VaultInboxSection.swift
             VaultInboxSection(appState: appState)
@@ -1136,10 +1028,6 @@ struct CustomizeSettingsView: View {
         }
     }
 
-    private var dampfPromptIsCustom: Bool {
-        appState.dampfAblassenSettings.systemPrompt != ModePrompts.dampfAblassenDefault
-    }
-
     private var canAddReplacement: Bool {
         !newSpoken.trimmingCharacters(in: .whitespaces).isEmpty && !newWritten.trimmingCharacters(in: .whitespaces).isEmpty
     }
@@ -1165,26 +1053,6 @@ struct CustomizeSettingsView: View {
             appState.textImprovementSettings.customTerms.append(trimmed)
         }
         newTerm = ""
-    }
-}
-
-// MARK: - Mode settings helpers
-
-/// What a mode does and which shortcut starts it, at the top of its settings.
-private struct ModeSummary: View {
-    @Bindable var appState: AppState
-    let type: WorkflowType
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(type.subtitle)
-                .font(.ui(12))
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 6)
-            Text(appState.hotkeyLabel(for: type))
-                .font(.system(size: 10.5, design: .monospaced))
-                .foregroundStyle(.tertiary)
-        }
     }
 }
 
@@ -1282,7 +1150,7 @@ struct HotkeyRecorderButton: View {
         if let combo {
             return combo.displayLabel.replacingOccurrences(of: " + ", with: "")
         }
-        return "Eigenes"
+        return "Aufnehmen"
     }
 
     private var helpText: String {

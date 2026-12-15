@@ -108,18 +108,6 @@ enum WorkflowType: Hashable, Identifiable, Codable, RawRepresentable {
         }
     }
 
-    /// The built-in fn shortcut; empty for own modes, which only have a recorded shortcut.
-    var hotkeyLabel: String {
-        switch self {
-        case .tapTalk: return "fn + Shift"
-        case .localTapTalk: return "fn + Shift + Ctrl"
-        case .textImprover: return "fn + Control"
-        case .dampfAblassen: return "fn + Option"
-        case .emojiText: return "fn + Cmd"
-        case .custom: return ""
-        }
-    }
-
     var accentColor: String {
         switch self {
         case .tapTalk: return "blue"

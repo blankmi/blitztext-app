@@ -206,7 +206,6 @@ final class CustomModeTests: XCTestCase {
         XCTAssertEqual(type.displayName, "Antworten")
         XCTAssertEqual(type.icon, "arrowshape.turn.up.left.fill")
         XCTAssertEqual(type.customMode, mode)
-        XCTAssertEqual(type.hotkeyLabel, "", "own modes have no fn shortcut")
     }
 
     func testUnknownOrDeletedModeFallsBack() throws {

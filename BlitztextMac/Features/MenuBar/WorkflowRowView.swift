@@ -13,7 +13,7 @@ struct WorkflowRowView: View {
 
     @State private var isHovered = false
 
-    private var badgeLabel: String { hotkeyLabel ?? type.hotkeyLabel }
+    private var badgeLabel: String { hotkeyLabel ?? "" }
 
     var body: some View {
         Button(action: action) {

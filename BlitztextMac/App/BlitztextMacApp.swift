@@ -1064,7 +1064,8 @@ enum MacSnapshots {
             modifierFlags: NSEvent.ModifierFlags([.control, .option]).rawValue,
             keyLabel: "K"
         )
-        CustomModesSection.debugExpandedID = sampleCustomModes[0].id
+        // The second takes fn + Cmd from Emoji, as an own mode can.
+        appState.appSettings.assignFnChord(.command, to: .custom(sampleCustomModes[1].id))
         for (mode, name) in [("light", NSAppearance.Name.aqua), ("dark", NSAppearance.Name.darkAqua)] {
             let appearance = NSAppearance(named: name)
             NSApp.appearance = appearance
@@ -1091,15 +1092,18 @@ enum MacSnapshots {
             capture(MenuBarView(appState: appState), appearance: appearance, to: folder.appendingPathComponent("\(mode)-onboarding-fresh.png"))
             SetupAssistantView.debugShowsFreshMac = false
             renderMeetingPages(appState: appState, appearance: appearance, mode: mode, to: folder)
-            // The settings window, once per area. "Modi" holds the built-in modes, the own
-            // modes with one open, and the rules, so it gets more height.
+            // The settings window, once per area. "Modi" holds all modes with one open, the
+            // inbox and the rules, so it gets more height.
+            // The full pane with Blitztext+ open, the standalone list with an own mode open.
+            ModesSection.debugExpandedID = WorkflowType.textImprover.rawValue
             for pane in SettingsPane.allCases {
                 appState.settingsPane = pane
                 let view = SettingsContentView(appState: appState)
-                    .frame(width: SettingsContentView.windowSize.width, height: pane == .workflows ? 1900 : 900, alignment: .top)
+                    .frame(width: SettingsContentView.windowSize.width, height: pane == .workflows ? 1300 : 900, alignment: .top)
                 capture(view, appearance: appearance, to: folder.appendingPathComponent("\(mode)-settings-\(pane.slug).png"))
             }
-            let customModes = CustomModesSection(appState: appState)
+            ModesSection.debugExpandedID = WorkflowType.custom(sampleCustomModes[0].id).rawValue
+            let customModes = ModesSection(appState: appState)
                 .padding(16)
                 .frame(width: MenuBarView.width)
                 .background(BlitztextTheme.page)

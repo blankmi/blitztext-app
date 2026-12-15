@@ -440,6 +440,7 @@ struct MenuBarView: View {
 
     private var dictationTitle: String {
         let hotkey = appState.hotkeyLabel(for: .tapTalk)
+        guard !hotkey.isEmpty else { return "Blitztext im Men\u{00FC} starten und sprechen" }
         switch appState.appSettings.hotkeyMode {
         case .hold: return "\(hotkey) halten und sprechen"
         default: return "\(hotkey) dr\u{00FC}cken und sprechen"

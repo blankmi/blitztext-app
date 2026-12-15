@@ -23,9 +23,18 @@ struct AppModeRulesSection: View {
     /// The built-in modes and the user's own modes.
     private var selectableModes: [WorkflowType] { appState.menuModes }
 
+    /// The rules only act on the Blitztext shortcut, never on a start from the menu.
+    private var introText: String {
+        let hotkey = appState.hotkeyLabel(for: .tapTalk)
+        guard !hotkey.isEmpty else {
+            return "Die Regeln wirken nur auf das Blitztext-K\u{00FC}rzel, und Blitztext hat gerade keins. \u{00D6}ffne oben unter \u{201E}Modi und K\u{00FC}rzel\u{201C} den Modus \u{201E}Blitztext\u{201C} und weise ihm ein K\u{00FC}rzel zu, dann nutzt es je App oder Website automatisch einen anderen Modus, zum Beispiel Blitztext+ in Gmail."
+        }
+        return "Das Blitztext-K\u{00FC}rzel (\(hotkey)) kann je App oder Website automatisch einen anderen Modus nutzen, zum Beispiel Blitztext+ in Gmail. \u{00DC}berall sonst bleibt es wortgenau, und die \u{00FC}brigen K\u{00FC}rzel bleiben wie sie sind."
+    }
+
     var body: some View {
         SettingsSection(title: "Modus je App") {
-            Text("Das Blitztext-K\u{00FC}rzel (\(appState.hotkeyLabel(for: .tapTalk))) kann je App oder Website automatisch einen anderen Modus nutzen, zum Beispiel Blitztext+ in Gmail. \u{00DC}berall sonst bleibt es wortgenau, und die \u{00FC}brigen K\u{00FC}rzel bleiben wie sie sind.")
+            Text(introText)
                 .font(.ui(12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
