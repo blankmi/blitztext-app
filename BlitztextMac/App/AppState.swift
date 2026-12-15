@@ -3,10 +3,12 @@ import Observation
 import AppKit
 import ApplicationServices
 
-/// The two ways into the meeting page: "Starten" on the main page and "Meetings" in its header.
+/// The ways into the meeting page: "Starten" on the main page, "Meetings" in its header, and
+/// a new or running meeting opened from that list, whose back button returns to the list.
 enum MeetingEntry {
     case start
     case archive
+    case startFromArchive
 }
 
 enum PopoverPage: Equatable {

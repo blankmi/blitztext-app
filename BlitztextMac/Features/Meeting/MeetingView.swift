@@ -48,10 +48,7 @@ struct MeetingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader(title: headerTitle, onBack: {
-                meeting.close()
-                appState.page = .main
-            })
+            PageHeader(title: headerTitle, onBack: goBack)
 
             Divider().opacity(0.16)
 
@@ -119,6 +116,20 @@ struct MeetingView: View {
         switch meeting.phase {
         case .idle, .recording, .processing: return true
         case .showing, .failed: return false
+        }
+    }
+
+    /// Back leads one level up: from a meeting opened in the list, or a new meeting started
+    /// there, back to the list; from the list or a meeting opened elsewhere to the main page.
+    /// A running recording or evaluation keeps going either way.
+    private func goBack() {
+        // close() ends a shown result, which changes showsArchive, so decide first.
+        let returnsToArchive = !showsArchive && appState.meetingEntry != .start
+        meeting.close()
+        if returnsToArchive {
+            appState.meetingEntry = .archive
+        } else {
+            appState.page = .main
         }
     }
 
@@ -230,12 +241,12 @@ struct MeetingView: View {
                     icon: "person.2.wave.2.fill",
                     title: meeting.isRecording ? "Meeting wird aufgenommen" : "Meeting wird ausgewertet",
                     actionTitle: "\u{00D6}ffnen",
-                    action: { appState.meetingEntry = .start }
+                    action: { appState.meetingEntry = .startFromArchive }
                 )
             }
             HStack(spacing: 8) {
                 Button {
-                    appState.meetingEntry = .start
+                    appState.meetingEntry = .startFromArchive
                 } label: {
                     Label("Neues Meeting", systemImage: "plus")
                 }
