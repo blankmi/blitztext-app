@@ -1,13 +1,13 @@
 import Foundation
 
-// Das Schreiben in die Tagesdatei, als Erweiterung von AppState. Liegt
+// Das Schreiben in den Vault, als Erweiterung von AppState. Liegt
 // bewusst neben AppState statt darin: in AppState selbst stehen nur die
 // gespeicherten Eigenschaften und der eine Abzweig im Ausgabeweg.
 
 extension AppState {
     // MARK: - Diktat in den Vault
 
-    /// Schreibt ein fertiges Diktat in die Tagesdatei. Bewusst ohne Einfuegen
+    /// Schreibt ein fertiges Diktat in den Vault. Bewusst ohne Einfuegen
     /// am Cursor: es darf kein Text in ein fremdes Fenster rutschen.
     func writeToVaultInbox(_ text: String, type: WorkflowType?) {
         let settings = dictationSettings
@@ -125,7 +125,7 @@ extension AppState {
         VaultInboxRouting.folderConfigured(dictationSettings)
     }
 
-    /// Der eigene Modus, der in die Tagesdatei schreibt, sofern es ihn noch gibt.
+    /// Der eigene Modus, der in den Vault schreibt, sofern es ihn noch gibt.
     var vaultMode: CustomMode? {
         let id = dictationSettings.vaultModeID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !id.isEmpty else { return nil }

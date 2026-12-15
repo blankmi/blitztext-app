@@ -13,7 +13,7 @@ extension AppSupportPaths {
 
 /// Entscheidet, wohin ein fertiges Diktat geht.
 enum VaultInboxRouting {
-    /// Wahr, wenn dieser Modus in die Tagesdatei schreibt statt an den Cursor.
+    /// Wahr, wenn dieser Modus in den Vault schreibt statt an den Cursor.
     ///
     /// Gekoppelt wird ueber die `id` eines eigenen Modus. Ein eigener Modus
     /// ohne Anweisung transkribiert wortgenau, genau wie der fruehere

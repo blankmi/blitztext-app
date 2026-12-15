@@ -23,7 +23,8 @@ enum VaultInboxError: LocalizedError, Equatable {
     }
 }
 
-/// Schreibt Diktate in die Tagesdatei des eingestellten Ordners.
+/// Schreibt Diktate in den eingestellten Ordner: als Abschnitt in die
+/// Tagesdatei oder, je nach Einstellung, in eine eigene Datei je Diktat.
 ///
 /// Ein `actor`, damit zwei Diktate kurz hintereinander nacheinander schreiben
 /// und sich nicht überschreiben. Geschrieben wird immer atomar: Inhalt in eine
@@ -37,10 +38,13 @@ actor VaultInboxService {
         self.fileManager = fileManager
     }
 
-    /// Hängt ein Diktat an die Tagesdatei seines wirksamen Datums an und
+    /// Speichert ein Diktat je nach Einstellung einzeln oder in der Tagesdatei und
     /// liefert die geschriebene Datei zurück.
     func append(text: String, recordedAt: Date, settings: DictationSettings) throws -> URL {
         let ordner = try resolvedFolder(settings.vaultFolderPath)
+        if settings.fileLayout == .perNote {
+            return try writeSingleNote(text: text, recordedAt: recordedAt, settings: settings, in: ordner)
+        }
         let tag = VaultInboxDocument.effectiveDate(for: recordedAt, calendar: calendar)
         let ziel = ordner.appendingPathComponent(
             VaultInboxDocument.fileName(for: tag, calendar: calendar)
@@ -69,6 +73,34 @@ actor VaultInboxService {
         }
 
         try writeAtomically(inhalt, to: ziel, replacingExisting: existiert, in: ordner)
+        return ziel
+    }
+
+    /// Legt eine neue Einzeldatei an. Überschreibt nie: ist der Name schon
+    /// vergeben (zwei Diktate in derselben Sekunde), bekommt die Datei einen
+    /// Zähler. Der Actor sorgt dafür, dass dazwischen niemand schreibt.
+    private func writeSingleNote(
+        text: String,
+        recordedAt: Date,
+        settings: DictationSettings,
+        in ordner: URL
+    ) throws -> URL {
+        var zaehler = 1
+        var ziel: URL
+        repeat {
+            ziel = ordner.appendingPathComponent(
+                VaultInboxDocument.perNoteFileName(recordedAt: recordedAt, counter: zaehler, calendar: calendar)
+            )
+            zaehler += 1
+        } while fileManager.fileExists(atPath: ziel.path)
+
+        let inhalt = VaultInboxDocument.singleNoteDocument(
+            text: text,
+            recordedAt: recordedAt,
+            settings: settings,
+            calendar: calendar
+        )
+        try writeAtomically(inhalt, to: ziel, replacingExisting: false, in: ordner)
         return ziel
     }
 

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Einstellungen der Vault-Inbox: welcher eigene Modus in die Tagesdatei
+/// Einstellungen der Vault-Inbox: welcher eigene Modus in den Vault
 /// schreibt, wohin, und was mit liegengebliebenen Diktaten ist.
 ///
 /// Eine Ergaenzung dieses Forks. Eigene Datei, damit das Originalprojekt in
@@ -25,7 +25,7 @@ struct VaultInboxSection: View {
 
     var body: some View {
         SettingsSection(title: "Diktat in die Inbox") {
-            Text("Ein eigener Modus kann sein Diktat in einer Tagesdatei festhalten, statt es am Cursor einzusetzen. Ein Modus ohne Anweisung schreibt wortgenau mit.")
+            Text("Ein eigener Modus kann sein Diktat in einer Datei festhalten, statt es am Cursor einzusetzen: alle Diktate eines Tages in einer Tagesdatei oder jedes in einer eigenen Datei. Ein Modus ohne Anweisung schreibt wortgenau mit.")
                 .font(.ui(12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -70,6 +70,26 @@ struct VaultInboxSection: View {
                         chooseVaultFolder()
                     }
                     .font(.ui(11.5))
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Ablage")
+                    .font(.ui(11.5))
+                    .foregroundStyle(.secondary)
+
+                Picker("", selection: $appState.dictationSettings.fileLayout) {
+                    ForEach(DictationFileLayout.allCases) { layout in
+                        Text(layout.displayName).tag(layout)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+
+                if appState.dictationSettings.fileLayout == .perNote {
+                    Text("Dateiname mit Zeitstempel, etwa 2026-09-04-143307-diktat.md.")
+                        .font(.ui(11.5))
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -158,7 +178,7 @@ struct VaultInboxSection: View {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.prompt = "Ausw\u{00E4}hlen"
-        panel.message = "Ordner f\u{00FC}r die Diktat-Tagesdateien w\u{00E4}hlen"
+        panel.message = "Ordner f\u{00FC}r die Diktate w\u{00E4}hlen"
 
         if appState.vaultFolderConfigured {
             panel.directoryURL = URL(fileURLWithPath: appState.dictationSettings.vaultFolderPath)

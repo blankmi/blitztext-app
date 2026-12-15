@@ -33,9 +33,9 @@ Hold a shortcut, speak, let go. Blitztext turns your speech into text and pastes
 > and the Mac app follows it closely. This repository adds:
 >
 > - **Windows:** a companion app built with Tauri (`BlitztextWin/`), see [BlitztextWin/README.md](BlitztextWin/README.md).
-> - **Dictation into an inbox:** one of your own modes can append its dictation to a dated
->   Markdown file in a folder you choose, instead of pasting at the cursor. Settings: "Diktat in die Inbox".
->   Files are named `YYYY-MM-DD-diktat.md`, and the day rolls over at 04:00 local time.
+> - **Dictation into an inbox:** choose a custom mode and folder under **Diktat in die Inbox**.
+>   By default, dictations go into `YYYY-MM-DD-diktat.md`, with the day starting at 04:00 local time.
+>   Choose **Datei je Diktat** for separate files like `2026-09-04-143307-diktat.md`.
 > - **Its own releases:** macOS and Windows builds, and a Sparkle update feed served from this repository.
 > - **A gateway over http:** for the provider "Eigene Adresse", a plain-http address is allowed with an
 >   API key, so a LiteLLM gateway inside a company network works. Upstream refuses that case.

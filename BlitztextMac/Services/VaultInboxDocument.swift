@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reine Textlogik der Diktat-Tagesdatei: welcher Tag gilt, wie die Datei
+/// Reine Textlogik für Tagesdateien und einzelne Diktate: welcher Tag gilt, wie die Datei
 /// heißt, wie ihr Kopf und ihre Abschnitte aussehen. Kein Dateisystem, keine
 /// Uhr, keine Einstellungen aus der App. Alles hier ist prüfbar, ohne etwas
 /// zu schreiben.
@@ -36,6 +36,22 @@ enum VaultInboxDocument {
         "\(isoDay(effectiveDate, calendar: calendar))-diktat.md"
     }
 
+    // MARK: - Datei je Diktat
+
+    /// "2026-09-04T14:07:33". Für `erstellt` einer Einzeldatei. Die
+    /// Erstellungszeit (fertig verarbeitetes Diktat), ohne Tageswechsel um 04:00.
+    static func isoTimestamp(_ date: Date, calendar: Calendar) -> String {
+        formatted(date, pattern: "yyyy-MM-dd'T'HH:mm:ss", calendar: calendar)
+    }
+
+    /// "2026-09-04-143307-diktat.md", bei Namensgleichheit mit Zähler
+    /// ("…-diktat-2.md"). Sekunden, damit mehrere Diktate in einer Minute
+    /// eigene Dateien bekommen.
+    static func perNoteFileName(recordedAt: Date, counter: Int = 1, calendar: Calendar) -> String {
+        let stamm = formatted(recordedAt, pattern: "yyyy-MM-dd-HHmmss", calendar: calendar)
+        return counter > 1 ? "\(stamm)-diktat-\(counter).md" : "\(stamm)-diktat.md"
+    }
+
     /// en_US_POSIX, damit kein Gebietsschema die Ziffern verändert.
     private static func formatted(_ date: Date, pattern: String, calendar: Calendar) -> String {
         let formatter = DateFormatter()
@@ -67,12 +83,38 @@ enum VaultInboxDocument {
         var bloecke: [String] = []
 
         if settings.writesSecondBrainFrontmatter {
-            bloecke.append(frontmatter(day: isoDay(tag, calendar: calendar), sphere: settings.sphere))
+            bloecke.append(frontmatter(created: isoDay(tag, calendar: calendar), sphere: settings.sphere))
             bloecke.append("<!-- diktat: offen -->")
         }
 
         bloecke.append("# Diktate \(headingDay(tag, calendar: calendar))")
         bloecke.append(section(text: text, at: recordedAt, calendar: calendar))
+
+        return bloecke.joined(separator: "\n\n") + "\n"
+    }
+
+    /// Inhalt einer Einzeldatei für genau ein Diktat. Frontmatter wie die
+    /// Tagesdatei, aber `erstellt` mit Uhrzeit, denn sb nutzt es als Datum
+    /// der Notiz.
+    static func singleNoteDocument(
+        text: String,
+        recordedAt: Date,
+        settings: DictationSettings,
+        calendar: Calendar
+    ) -> String {
+        var bloecke: [String] = []
+
+        if settings.writesSecondBrainFrontmatter {
+            bloecke.append(frontmatter(
+                created: isoTimestamp(recordedAt, calendar: calendar),
+                sphere: settings.sphere
+            ))
+            bloecke.append("<!-- diktat: offen -->")
+        }
+
+        let ueberschrift = "\(headingDay(recordedAt, calendar: calendar)) \(clockTime(recordedAt, calendar: calendar))"
+        bloecke.append("# Diktat \(ueberschrift)")
+        bloecke.append(text.trimmingCharacters(in: .whitespacesAndNewlines))
 
         return bloecke.joined(separator: "\n\n") + "\n"
     }
@@ -123,7 +165,7 @@ enum VaultInboxDocument {
 
     /// Feste Werte laut Konzeptnotiz. Die Sphäre ist der einzige Wert, der
     /// variiert.
-    private static func frontmatter(day: String, sphere: DictationSphere) -> String {
+    private static func frontmatter(created day: String, sphere: DictationSphere) -> String {
         """
         ---
         typ: log

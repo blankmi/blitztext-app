@@ -975,7 +975,7 @@ final class AppState {
         if let type = activeWorkflow?.type {
             history.add(text, workflow: type)
         }
-        // Fork: Diktate des Vault-Modus gehen in die Tagesdatei, nicht an den
+        // Fork: Diktate des Vault-Modus gehen in den Vault, nicht an den
         // Cursor. Bewusst vor allem Weiteren, damit kein Text in ein fremdes
         // Fenster rutscht.
         if VaultInboxRouting.writesToVault(activeWorkflow?.type, settings: dictationSettings) {
