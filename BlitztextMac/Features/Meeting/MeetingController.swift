@@ -203,9 +203,22 @@ final class MeetingController {
     private func stopSystemAudio(for record: MeetingRecord) {
         guard #available(macOS 14.2, *), let capture = systemCapture as? SystemAudioCapture else { return }
         capture.stop()
-        if capture.peak == 0 {
-            try? FileManager.default.removeItem(at: record.systemAudioURL)
+        if capture.deliveredNothingUsable {
+            // Before the permission hint: the sound came, Blitztext could not read it.
+            notice = "Der Ton des Macs kam an, lie\u{00DF} sich aber nicht lesen. Ausgewertet wird nur das Mikrofon."
+        } else if let mismatch = capture.lengthMismatch {
+            notice = String(
+                format: "Der Ton des Macs ist %.0f s lang, aufgenommen wurden %.0f s. Transkript und Sprecher k\u{00F6}nnen darunter leiden.",
+                mismatch.file, mismatch.recorded
+            )
+        } else if capture.paceMismatch {
+            notice = "Der Ton des Macs kam zeitweise nicht im richtigen Tempo an. Transkript und Sprecher k\u{00F6}nnen darunter leiden."
+        } else if capture.peak == 0 {
             notice = "Vom Ton des Macs kam nichts an. Fehlt die Freigabe unter Datenschutz & Sicherheit > Bildschirm- und Systemaudioaufnahme? Ausgewertet wird nur das Mikrofon."
+        }
+        if capture.deliveredNothingUsable || capture.peak == 0 {
+            // The peak is measured before writing, so a track whose writes all failed counts too.
+            try? FileManager.default.removeItem(at: record.systemAudioURL)
         }
     }
 
