@@ -275,7 +275,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             settingsWindow = window
         }
         if NSApp.activationPolicy() != .regular {
+            // The popover can already have activated us as an accessory. Give the
+            // Dock a fresh activation as a regular app so closing System Settings
+            // returns to us even on the first visit.
+            if NSApp.isActive { NSApp.hide(nil) }
             NSApp.setActivationPolicy(.regular)
+            NSApp.unhide(nil)
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
