@@ -18,6 +18,9 @@ struct MeetingRecord: Codable, Equatable, Identifiable {
     var summary: String?
     /// Why the summary is missing, e.g. no language model available.
     var summaryNote: String?
+    /// The speech model that wrote `turns`, e.g. "Parakeet". Nil for meetings from before it
+    /// was recorded.
+    var transcriptionModel: String?
 
     /// "Meeting am 17. Okt. 2026, 11:58": German like the rest of the app, whatever the
     /// system language.

@@ -2,7 +2,7 @@
 
 **Datum:** 2026-12-12
 **Stand Mac:** 1.18.2
-**Status:** Entwurf vom 12. Dezember 2026 für Diktate und Audiodateien.
+**Status:** Entwurf vom 12. Dezember 2026 für Diktate und Audiodateien. Die spätere Meeting-Option ist in [Lokale Modelle](../../local-models.md) beschrieben.
 
 ## Ziel
 

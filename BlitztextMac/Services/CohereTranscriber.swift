@@ -119,7 +119,8 @@ actor CohereTranscriber {
             throw LocalTranscriptionError.noText
         }
 
-        let models = try await loadedModels()
+        // Ohne Zeitstempel-Koepfe: ein Fehler dort darf kein Diktat kosten.
+        let models = Self.textOnly(try await loadedModels())
         if CohereModel.detectsInsteadOf(language) {
             cohereLogger.info("Cohere: language \(language, privacy: .public) not supported, detecting instead")
         }
@@ -142,6 +143,59 @@ actor CohereTranscriber {
         return HallucinationFilter.whisperText(text, longestVoicedRun: HallucinationFilter.longestVoicedRun(samples))
     }
 
+    /// Woerter mit Zeiten fuer Meetings und Live-Notizen (`MeetingSpeechModel.cohere`). Wirft,
+    /// wenn Sprache erkannt wurde, aber Zeiten fehlen (`MeetingWordTimes.cohereWords`); Stille
+    /// gibt keine Woerter.
+    func transcribeWords(audioURL: URL, language: String) async throws -> [TimedWord] {
+        let samples = try AudioConverter().resampleAudioFile(audioURL)
+        guard samples.count >= CohereAsrConfig.MelSpec.hopLength else { return [] }
+        let models = try await loadedModels()
+        let cohereLanguage = CohereModel.languageCode(for: language).flatMap(CohereAsrConfig.Language.init(rawValue:))
+        // Meetings run long and dense: a 35 s sliding window can exceed the per-window token
+        // budget and drop its end (`cappedWindows`). Shorter chunks leave room and prefer
+        // quieter boundaries; without overlap a word in the quietest 100 ms can still be split.
+        // Audio up to 35 s stays one window whatever the chunking.
+        let result = try await pipeline.transcribeLong(
+            audio: samples,
+            models: models,
+            language: cohereLanguage,
+            transcriptMode: .verbatim,
+            chunking: .pauseAligned(maxSeconds: Self.meetingChunkSeconds)
+        )
+        if let error = result.alignmentError {
+            cohereLogger.warning("Cohere meeting: word timestamps incomplete: \(error, privacy: .public)")
+        }
+        return try MeetingWordTimes.cohereWords(
+            text: result.text,
+            timings: result.wordTimings?.map { ($0.word, $0.startTime, $0.endTime) },
+            cappedWindows: result.cappedWindows,
+            alignmentError: result.alignmentError
+        )
+    }
+
+    /// Longest chunk for meetings: FluidAudio's default for pause-aligned chunks, also what it
+    /// recommends for dense speech; Nano's 256-slot cache leaves about 250 tokens per chunk.
+    static let meetingChunkSeconds: Float = 20
+
+    /// Dieselben geladenen Modelle ohne die Zeitstempel-Koepfe, fuer Diktate und Audiodateien.
+    private static func textOnly(_ models: CoherePipeline.LoadedModels) -> CoherePipeline.LoadedModels {
+        CoherePipeline.LoadedModels(
+            encoder: models.encoder,
+            decoder: models.decoder,
+            vocabulary: models.vocabulary,
+            decoderVariant: models.decoderVariant,
+            cacheLength: models.cacheLength,
+            cacheDataType: models.cacheDataType,
+            encoderComputeUnits: models.encoderComputeUnits,
+            decoderComputeUnits: models.decoderComputeUnits,
+            model: models.model,
+            numDecoderLayers: models.numDecoderLayers,
+            numKVHeads: models.numKVHeads,
+            headDim: models.headDim,
+            alignment: nil
+        )
+    }
+
     private func loadedModels() async throws -> CoherePipeline.LoadedModels {
         if let models {
             return models
@@ -159,8 +213,9 @@ actor CohereTranscriber {
                 decoderDir: directory,
                 vocabDir: directory,
                 model: .transcribe2Nano,
-                // Nur Text. Laedt dann Encoder v3 und Decoder v4, ohne den Zeitstempel-Kopf.
-                wordTimestamps: false
+                // Mit Zeitstempel-Koepfen, fuer Meetings mit Cohere. Encoder und Decoder bleiben
+                // dieselben (v3/v4); Diktate nutzen sie ohne die Koepfe (`textOnly`).
+                wordTimestamps: true
             )
         }
         loadTask = task
