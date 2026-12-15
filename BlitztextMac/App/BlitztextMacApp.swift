@@ -20,6 +20,11 @@ struct BlitztextMacApp: App {
                 Button("Fenster schließen") { NSApp.keyWindow?.performClose(nil) }
                     .keyboardShortcut("w", modifiers: .command)
             }
+            CommandGroup(replacing: .appTermination) {
+                Button("Einstellungen schließen") { appDelegate.closeSettings() }
+                    .keyboardShortcut("q", modifiers: .command)
+                Button("Blitztext beenden") { NSApp.terminate(nil) }
+            }
         }
     }
 }
@@ -284,6 +289,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     func windowDidBecomeKey(_ notification: Notification) {
         appState.refreshAccessibilityPermission()
+    }
+
+    func closeSettings() {
+        guard let window = settingsWindow, window.isKeyWindow else { return }
+        window.performClose(nil)
     }
 
     func windowWillClose(_ notification: Notification) {
