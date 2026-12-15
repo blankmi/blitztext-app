@@ -11,11 +11,21 @@ struct BlitztextMacApp: App {
         Settings {
             EmptyView()
         }
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Einstellungen…") { appDelegate.appState.openSettings() }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
+            CommandGroup(before: .windowSize) {
+                Button("Fenster schließen") { NSApp.keyWindow?.performClose(nil) }
+                    .keyboardShortcut("w", modifiers: .command)
+            }
+        }
     }
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
     private var statusItem: NSStatusItem!
     private var popover: NSPopover!
     private var settingsWindow: NSWindow?
@@ -239,8 +249,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         transcribeAudioFile(url)
     }
 
-    /// The settings in a window of their own. Blitztext stays a menu bar app: the window is
-    /// created on first use and only hidden when closed.
+    /// Keep Settings reachable via the Dock and Cmd-Tab even while System Settings is in front.
     @objc private func openSettings() {
         popover.performClose(nil)
         appState.isPopoverShown = false
@@ -253,14 +262,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 defer: false
             )
             window.title = "Blitztext Einstellungen"
+            window.delegate = self
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: SettingsContentView(appState: appState))
             window.setContentSize(SettingsContentView.windowSize)
             window.center()
             settingsWindow = window
         }
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+        }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard sender.activationPolicy() == .regular, settingsWindow != nil else { return true }
+        openSettings()
+        return false
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        appState.refreshAccessibilityPermission()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        // Wait until AppKit has closed the window. It may already have been reopened.
+        DispatchQueue.main.async { [weak self] in
+            guard let window = self?.settingsWindow, !window.isVisible, !window.isMiniaturized else { return }
+            NSApp.setActivationPolicy(.accessory)
+        }
     }
 
     private func transcribeAudioFile(_ url: URL) {
